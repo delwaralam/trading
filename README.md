@@ -4,7 +4,7 @@
 
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![No dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)](#3-install)
-[![Tests: 487](https://img.shields.io/badge/tests-489%20passing-brightgreen)](#33-check-it-works)
+[![Tests: 489](https://img.shields.io/badge/tests-489%20passing-brightgreen)](#33-check-it-works)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Paper first](https://img.shields.io/badge/trading-paper%20first-orange)](#1-safety-rules)
 
