@@ -171,3 +171,46 @@ def fetch_yahoo(symbol, timeout=20, opener=urllib.request.urlopen):
         except (urllib.error.URLError, OSError, TimeoutError) as e:
             last = str(type(e).__name__)
     raise DataError(f"{symbol}: could not fetch Yahoo data ({last})")
+
+
+def daily_stats(symbol, timeout=20, opener=urllib.request.urlopen):
+    """Previous close and 20-session average daily volume from Yahoo daily bars
+    (plan section 5 universe check). Raises DataError when they cannot be read."""
+    last = None
+    for host in YAHOO_HOSTS:
+        req = urllib.request.Request(yahoo_url(symbol, host, rng="2mo", interval="1d"),
+                                     headers={"User-Agent": USER_AGENT})
+        try:
+            with opener(req, timeout=timeout) as r:
+                return parse_daily(r.read().decode("utf-8", "replace"), symbol)
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                raise DataError(f"{symbol}: Yahoo has no such ticker (HTTP 404)")
+            last = f"HTTP {e.code}"
+        except (urllib.error.URLError, OSError, TimeoutError) as e:
+            last = str(type(e).__name__)
+    raise DataError(f"{symbol}: could not fetch daily data ({last})")
+
+
+def parse_daily(text, symbol, today=None):
+    """{prev_close_c, avg_volume, sessions} from a Yahoo 1d chart. Today's partial session,
+    if present, is left out: the rule is about completed sessions."""
+    try:
+        res = json.loads(text)["chart"]["result"][0]
+        stamps = res["timestamp"]
+        q = res["indicators"]["quote"][0]
+    except (ValueError, KeyError, IndexError, TypeError):
+        raise DataError(f"{symbol}: daily data is not in the expected shape")
+    rows = []
+    for t, c, v in zip(stamps, q.get("close") or [], q.get("volume") or []):
+        if c is None or v is None:
+            continue
+        rows.append((mc.to_ny(datetime.fromtimestamp(t, timezone.utc)).date(), c, v))
+    today = today or mc.to_ny(datetime.now(timezone.utc)).date()
+    rows = [r for r in rows if r[0] < today]
+    if len(rows) < 5:
+        raise DataError(f"{symbol}: too few daily bars ({len(rows)})")
+    last20 = rows[-20:]
+    return {"prev_close_c": _cents(rows[-1][1]),
+            "avg_volume": int(sum(r[2] for r in last20) / len(last20)),
+            "sessions": len(last20)}

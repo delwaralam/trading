@@ -105,8 +105,8 @@ def exit_plan(symbol, entry_c, range_low_c, range_high_c, cfg, trigger_bar, day)
     risk_c = entry_c - stop_c
     target_c = entry_c + int(round(risk_c * cfg["target_r"]))
     limit_c = -((-entry_c * (100000 + int(LIMIT_BUFFER_PCT * 1000))) // 100000)   # ceil
-    hh, mm = (int(x) for x in str(cfg["flat_by"]).split(":"))
-    flat = datetime.combine(day, time(hh, mm), tzinfo=mc.NY)
+    times = mc.day_times(day, cfg)                     # early closes move the flatten
+    flat = datetime.combine(day, times["flat_by"] if times else time(15, 55), tzinfo=mc.NY)
     return Plan(symbol=symbol, entry_c=entry_c, limit_c=limit_c, stop_c=stop_c,
                 target_c=target_c, risk_c=risk_c, target_r=cfg["target_r"],
                 widened_stop=widened, trigger_bar=trigger_bar.start, flat_by=flat)
@@ -127,7 +127,7 @@ def evaluate(chart, cfg, now, flags=None):
     if flags.get("earnings_soon"):
         return Decision("skipped", "earnings report today or tomorrow")
     move = flags.get("market_move_pct")
-    if move is not None and abs(move) > 2.0:
+    if move is not None and abs(move) > cfg.get("max_market_move_pct", 2.0):
         return Decision("skipped", f"market moved {move:+.1f}% in the first 15 minutes")
 
     done = [b for b in chart.bars if _complete(b, now) and _ny(b.start).date() == day]
@@ -137,16 +137,19 @@ def evaluate(chart, cfg, now, flags=None):
             return Decision("waiting", "opening range still forming")
         return Decision("skipped", why)
 
+    times = mc.day_times(day, cfg)
+    last_bar = times["last_trigger_bar"] if times else LAST_TRIGGER_BAR
     after = [b for b in done if _ny(b.start).time() >= FIRST_TRIGGER_BAR]
     for b in after:
         bt = _ny(b.start).time()
-        if bt > LAST_TRIGGER_BAR:
+        if bt > last_bar:
             break
         if _is_trigger(b, rng, cfg):
             plan = exit_plan(chart.symbol, b.close_c, rng.low_c, rng.high_c, cfg, b, day)
             return Decision("triggered", "breakout close above the range", rng, plan,
                             {"trigger_time": _ny(b.start).strftime("%H:%M")})
 
-    if local.time() >= time(15, 30):
-        return Decision("expired", "no breakout before 15:30", rng)
+    until = times["entries_until"] if times else time(15, 30)
+    if local.time() >= until:
+        return Decision("expired", f"no breakout before {until.strftime('%H:%M')}", rng)
     return Decision("waiting", "no breakout close yet", rng)

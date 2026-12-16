@@ -23,3 +23,6 @@ __pycache__/
 
 # Local copy of another repository, not part of this project
 day-trader-skill-main/
+
+# Downloaded market history (large, re-creatable)
+bot/history/

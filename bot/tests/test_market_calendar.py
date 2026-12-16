@@ -64,10 +64,14 @@ def expected_holidays(year):
     return out
 
 
+# Closures no rule produces, each checked by hand against NYSE's notice.
+ONE_OFF_CLOSURES = {"2025-01-09"}   # national day of mourning for President Carter
+
+
 class Holidays(unittest.TestCase):
     def test_table_matches_the_rules_for_every_covered_year(self):
         for year in mc.COVERED_YEARS:
-            computed = set(expected_holidays(year))
+            computed = set(expected_holidays(year)) | {d for d in ONE_OFF_CLOSURES if d.startswith(str(year))}
             table = {d for d in mc.NYSE_HOLIDAYS if d.startswith(str(year))}
             self.assertEqual(table, computed, f"holiday table wrong for {year}")
 

@@ -115,6 +115,36 @@ class StateManager:
         return -sum(t["pnl_cents"] for t in self.closed_trades(session_id)
                     if t["pnl_cents"] < 0)
 
+    def open_risk_cents(self, session_id):
+        """Loss today's open positions would take if every stop filled (positive cents).
+        Plan section 7 rule 4 counts open loss; the stop is the worst planned case."""
+        total = 0
+        open_ids = {c["id"] for c in self.store.get_candidates(session_id)
+                    if c["state"] in (OPEN_POSITION, SUBMITTED, AWAIT_APPROVAL)}
+        for o in self.store.orders_for_session(session_id):
+            if o["candidate_id"] in open_ids and o["side"] == "buy" and o["stop_cents"]:
+                qty = sum(f["qty"] for f in self.store.fills_for(o["id"])) or o["qty"]
+                total += max(0, (o["limit_cents"] or 0) - o["stop_cents"]) * qty
+        return total
+
+    def committed_cash_cents(self, session_id, exclude_order=None):
+        """Cash today's entries have used or reserved (positive cents).
+
+        Filled shares count at their fill price; a working, sending or waiting order counts
+        at its limit. Cash from a sale is never counted back the same day: in a cash account
+        it has not settled (T+1), and buying with it and selling the same day would be a
+        good-faith violation. So the bot's buying power only goes down during a day."""
+        total = 0
+        for o in self.store.orders_for_session(session_id):
+            if o["side"] != "buy" or o["id"] == exclude_order:
+                continue
+            fills = self.store.fills_for(o["id"])
+            if fills:
+                total += sum(f["price_cents"] * f["qty"] for f in fills)
+            elif o["status"] in ("AWAITING_APPROVAL", "SENDING", "SUBMITTED"):
+                total += (o["limit_cents"] or 0) * o["qty"]
+        return total
+
     # ----- halts ------------------------------------------------------------
 
     def active_halts(self, session_id):

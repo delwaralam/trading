@@ -33,6 +33,20 @@ NUMBERS = {
     "min_volume_ratio": (float, 1.2, 0.0, 10.0),
     "slippage_per_side_pct": (float, 0.05, 0.0, 1.0),       # spec section 14: 0.05% each side
     "commission_per_share_usd": (float, 0.0, 0.0, 1.0),     # set to your broker's real rate
+    # plan section 5 and 8: order handling
+    "entry_timeout_s": (int, 120, 30, 900),         # cancel an unfilled entry after this
+    "approval_timeout_s": (int, 120, 30, 900),      # stage 1: an unanswered approval expires
+    # plan section 5: universe and skip rules
+    "min_price_usd": (float, 5.0, 0.0, None),       # previous close at least this
+    "min_avg_volume": (int, 1000000, 0, None),      # 20-session average daily volume
+    "max_market_move_pct": (float, 2.0, 0.1, 20.0), # SPY move in the first 15 minutes
+    "max_spread_pct": (float, 0.1, 0.0, 5.0),       # bid/ask spread at the trigger
+    # plan section 14: stage and stop-the-strategy rules
+    "stage": (int, 1, 1, 4),
+    "strategy_max_drawdown_pct": (float, 10.0, 1.0, 50.0),
+    "strategy_slippage_multiple": (float, 2.0, 1.0, 10.0),
+    # plan section 3, 08:30: the candidate list
+    "max_candidates": (int, 5, 1, 20),
 }
 TIMES = {
     "no_entries_before": "09:45",
@@ -45,15 +59,24 @@ BOOLS = {
     "allow_margin": False,         # v1: cash account only
     "allow_options": False,        # v1: stocks only
     "live_confirmed": False,       # set by hand before any live trading
+    "approval_required": True,     # stage 1: you approve each order on Telegram
+    "check_universe": True,        # price and volume floor at 08:30
+    "check_market_move": True,     # skip the day's entries if SPY moves too far early
+    "check_spread": True,          # needs the broker quote; blocks when no quote is available
+    "check_listed": True,          # ticker must be in trader/universe.txt (when the file exists)
+    "skip_on_missing_bars": True,  # a missing 5-minute bar today may be a trading halt
 }
 STRINGS = {
     "mode": ("paper", ("paper", "live")),
     "broker": ("alpaca", ("alpaca",)),
+    "earnings_check": ("config", ("config", "off")),   # dates come from earnings_dates
+    "candidates_source": ("watchlist", ("watchlist", "scanner", "both")),
 }
-LISTS = {"blocked": [], "watchlist": []}
+LISTS = {"blocked": [], "watchlist": [], "scanner_setups": []}
 MUST_BE_FALSE = {"allow_short", "allow_margin", "allow_options"}
 MUST_BE_TRUE = {"require_stop"}
-KNOWN = set(NUMBERS) | set(TIMES) | set(BOOLS) | set(STRINGS) | set(LISTS)
+KNOWN = set(NUMBERS) | set(TIMES) | set(BOOLS) | set(STRINGS) | set(LISTS) | {"earnings_dates"}
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 class ConfigError(ValueError):
@@ -127,6 +150,23 @@ def validate(raw):
             problems.append(f"{name} must be a list of ticker strings")
         else:
             out[name] = [s.upper() for s in items]
+    setups = raw.get("scanner_setups", ["breakout_20d", "bull_flag"])
+    known_setups = {"breakout_20d", "bull_flag", "reclaim_ma20", "oversold", "oversold_bounce"}
+    if not isinstance(setups, list) or not all(s in known_setups for s in setups):
+        problems.append("scanner_setups must list scanner setups: " + ", ".join(sorted(known_setups)))
+    else:
+        out["scanner_setups"] = list(setups)
+
+    # earnings_dates: {"TSLA": ["2027-01-28"], ...}; the bot skips a ticker on the day of a
+    # report and the trading day before it. You keep this list current from the companies'
+    # investor-relations pages or your broker's calendar.
+    dates = raw.get("earnings_dates", {})
+    if not isinstance(dates, dict) or not all(
+            isinstance(k, str) and isinstance(v, list) and all(isinstance(d, str) and DATE_RE.match(d) for d in v)
+            for k, v in dates.items()):
+        problems.append('earnings_dates must look like {"TSLA": ["2027-01-28"]}')
+    else:
+        out["earnings_dates"] = {k.upper(): sorted(v) for k, v in dates.items()}
 
     # Cross-field rules, only when the individual values are valid.
     if not problems:

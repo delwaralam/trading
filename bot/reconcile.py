@@ -30,7 +30,8 @@ def expected_positions(store, session_id):
     for o in store.orders_for_session(session_id):
         if o["candidate_id"] in open_cands and o["status"] == "FILLED":
             sym = open_cands[o["candidate_id"]]
-            out[sym] = out.get(sym, 0) + int(o["qty"])
+            filled = sum(int(f["qty"]) for f in store.fills_for(o["id"])) or int(o["qty"])
+            out[sym] = out.get(sym, 0) + filled          # a partial fill holds fewer shares
     return out
 
 

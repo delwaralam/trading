@@ -23,39 +23,57 @@
   body { margin: 0; background: var(--bg); color: var(--ink);
          font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
-           padding: 16px; border-bottom: 1px solid var(--line); background: var(--card); }
+           padding: 14px 16px; border-bottom: 1px solid var(--line); background: var(--card); }
+  header nav { display: flex; gap: 14px; align-items: center; }
   h1 { font-size: 18px; margin: 0; }
+  a { color: var(--accent); }
   .meta { color: var(--muted); font-size: 12px; }
   .banner { margin: 16px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line);
             background: var(--card); color: var(--muted); font-size: 13px; }
   .banner b { color: var(--ink); }
-  .actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 8px; }
-  button { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line);
+  button { font: inherit; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line);
            background: var(--card); color: var(--ink); cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  button:disabled { opacity: .5; cursor: wait; }
-  input { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);
-          background: var(--card); color: var(--ink); width: 110px; text-transform: uppercase; }
-  .grid { display: grid; gap: 16px; padding: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  button:disabled { opacity: .55; cursor: progress; }
+  input { font: inherit; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line);
+          background: var(--card); color: var(--ink); width: 96px; }
+  input.tk { text-transform: uppercase; width: 86px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
   .card h2 { font-size: 14px; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .card h2 small { color: var(--muted); font-weight: 400; font-size: 12px; }
+  .tools { margin: 0 16px 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+  .row .lbl { width: 128px; font-weight: 600; font-size: 13px; }
+  .row .lbl small { display: block; color: var(--muted); font-weight: 400; font-size: 11px; }
+  .steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
+  .steps li { border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: 12px; color: var(--muted); }
+  .steps li.done { color: var(--good); border-color: var(--good); }
+  .steps li b { color: var(--ink); font-weight: 600; }
+  #runstat { margin: 10px 0 6px; font-size: 13px; min-height: 18px; }
+  #runstat.ok { color: var(--good); } #runstat.no { color: var(--warn); } #runstat.err { color: var(--bad); }
+  .grid { display: grid; gap: 16px; padding: 0 16px 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
   .empty { color: var(--muted); font-style: italic; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   th, td { text-align: left; padding: 6px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { color: var(--muted); font-weight: 500; }
-  td.num { font-variant-numeric: tabular-nums; text-align: right; }
+  td.num, th.num { font-variant-numeric: tabular-nums; text-align: right; }
   .kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
   .kv dt { color: var(--muted); }
   .kv dd { margin: 0; font-variant-numeric: tabular-nums; word-break: break-word; }
-  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line); }
-  .pass, .triggered, .placed, .filled { color: var(--good); border-color: var(--good); }
-  .block, .failed, .expired, .error { color: var(--bad); border-color: var(--bad); }
-  .waiting, .declined, .pending { color: var(--warn); border-color: var(--warn); }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line); white-space: nowrap; }
+  .pass, .triggered, .placed, .filled, .approved, .done { color: var(--good); border-color: var(--good); }
+  .block, .failed, .expired, .error, .denied { color: var(--bad); border-color: var(--bad); }
+  .warn, .waiting, .declined, .pending, .proposed, .watching { color: var(--warn); border-color: var(--warn); }
   pre.out { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px;
-            max-height: 320px; overflow: auto; white-space: pre-wrap; font: 12px/1.4 ui-monospace, Menlo, monospace; margin: 0; }
+            max-height: 360px; overflow: auto; white-space: pre-wrap; font: 12px/1.4 ui-monospace, Menlo, monospace; margin: 0; }
   .wide { grid-column: 1 / -1; }
-  @media (max-width: 480px) { .grid { padding: 12px; } header { padding: 12px; } }
+  .sym { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font-weight: 600; }
+  .note { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+  .bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; margin: 6px 0 4px; }
+  .bar span { display: block; height: 100%; }
+  h3 { font-size: 13px; margin: 14px 0 6px; }
+  @media (max-width: 560px) { .row .lbl { width: 100%; } .grid { padding: 0 12px 12px; } }
 </style>
 </head>
 <body>
@@ -64,34 +82,63 @@
     <h1>Day Trader Dashboard</h1>
     <div class="meta" id="meta">loading…</div>
   </div>
-  <div class="actions" style="padding:0">
-    <input id="ticker" placeholder="TSLA" maxlength="5" aria-label="ticker">
-    <button id="btn-entry" data-run="entry_check" data-ticker="1">Check entry</button>
-    <button data-run="scan_daily">Pre-market scan</button>
-    <button data-run="scan_orb">Opening-range scan</button>
-    <button data-run="news">News</button>
-    <button data-run="timemachine">Time Machine</button>
-    <button data-run="budget_size">Size trade</button>
-    <button data-run="risk_check">Risk check</button>
-    <button data-run="alerts_check">Check alerts</button>
-    <button id="refresh">Refresh</button>
-  </div>
+  <nav>
+    <a href="/bot">Bot panel</a>
+    <button id="theme" title="Switch light and dark">Theme</button>
+    <a href="/logout">Log out</a>
+  </nav>
 </header>
 
-<div class="banner"><b>Read-only for orders.</b> This page shows plans and checks. It cannot place
-orders. To send one, use <code>/trader-broker</code> in Claude and type your yes. Not financial advice.</div>
+<div class="banner"><b>Read-only for orders.</b> This page runs the planning tools and shows what they wrote.
+It cannot place orders. To send one, use <code>/trader-broker</code> in Claude and type your yes. Not financial advice.</div>
+
+<section class="card tools" aria-label="Tools">
+  <h2>Plan a trade, step by step <small>each button runs one skill tool on this computer</small></h2>
+  <ul class="steps" id="steps"></ul>
+  <div class="row">
+    <span class="lbl">1. Find<small>what is moving</small></span>
+    <button data-run="scan_daily" title="Daily setups from yesterday's closes (about 5 minutes)">Pre-market scan</button>
+    <button data-run="scan_orb" title="Opening-range breakouts so far today (after 9:50 New York)">Opening-range scan</button>
+    <button data-run="news" title="Headlines for the ticker typed below, or your plan, holdings and the top 10 of the watchlist">News</button>
+  </div>
+  <div class="row">
+    <span class="lbl">2. Plan<small>one ticker</small></span>
+    <input id="ticker" class="tk" placeholder="TSLA" maxlength="5" aria-label="Ticker">
+    <button data-run="entry_check" data-need="ticker" title="Is the opening-range breakout triggered? Saves trader/entry.json">Check entry</button>
+    <input id="entryPx" placeholder="entry $" inputmode="decimal" aria-label="Entry price, optional, to plan ahead">
+    <input id="entryTime" placeholder="time 10:15" aria-label="Entry time, optional, New York HH:MM">
+    <button data-run="exit_plan" title="Stop and target from the entry check. Before a trigger, give an entry price (and time for the Time Machine)">Plan exit</button>
+    <button data-run="timemachine" title="Replays the plan 10,000 times from the stock's own recent days">Time Machine</button>
+  </div>
+  <div class="row">
+    <span class="lbl">3. Size and check<small>your rules</small></span>
+    <button id="initRules" hidden title="Creates trader/config.json from the example rules">Set up rules</button>
+    <button data-run="budget_size" title="Shares for your max loss. Writes trader/orders.json (a proposal only)">Size trade</button>
+    <button data-run="risk_check" title="Checks the proposed order against every rule">Risk check</button>
+  </div>
+  <div class="row">
+    <span class="lbl">4. Watch<small>while it is open</small></span>
+    <button data-run="alerts_from_plan" title="Adds stop, target and flat-by alerts from the plan">Alerts from plan</button>
+    <button data-run="alerts_check" title="Checks every alert rule against delayed quotes">Check alerts</button>
+    <button id="refresh">Refresh</button>
+  </div>
+  <div id="runstat" role="status" aria-live="polite"></div>
+  <pre class="out" id="out">Press a button to run a tool. Its output appears here.</pre>
+</section>
+
+<main class="grid" id="grid"></main>
 
 <section class="card" style="margin:0 16px 16px">
   <h2>Trading bot <small id="bot-day"></small></h2>
-  <p class="meta" style="margin:0 0 8px">Read-only. The bot runs on its own; this page only shows what it recorded. Clearing a halt is done in Telegram (/start) or on the server, not here.</p>
+  <p class="meta" style="margin:0 0 8px">Read-only. The bot runs on its own; this page only shows what it recorded. The <a href="/bot">bot panel</a> has the full view.</p>
   <pre class="out" id="bot-out">Loading bot status…</pre>
-  <h2 style="margin-top:12px">Trade history</h2>
+  <h3>Trade history</h3>
   <pre class="out" id="bot-hist">Loading trade history…</pre>
 </section>
 
 <section class="card" style="margin:0 16px 16px">
   <h2>Today's briefing <small id="brief-date"></small></h2>
-  <div class="actions" style="padding:0 0 10px">
+  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:0 0 10px">
     <button id="brief-btn" class="primary">Generate briefing</button>
     <span class="meta" id="brief-status"></span>
   </div>
@@ -99,15 +146,8 @@ orders. To send one, use <code>/trader-broker</code> in Claude and type your yes
   <p class="meta" style="margin:8px 0 0">Educational only, not financial advice. Needs ANTHROPIC_API_KEY set on this computer.</p>
 </section>
 
-<main class="grid" id="grid"></main>
-
-<h2 style="font-size:16px;margin:16px 16px 0">The 11 skills</h2>
+<h2 style="font-size:16px;margin:16px 16px 8px">The 11 skills</h2>
 <main class="grid" id="skills"></main>
-
-<section class="card" style="margin:0 16px 16px">
-  <h2>Last tool output <small id="out-title"></small></h2>
-  <pre class="out" id="out">Run a tool above to see its output here.</pre>
-</section>
 
 <script>
 const $ = (sel) => document.querySelector(sel);
@@ -115,101 +155,224 @@ const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&
 const fmt = (v) => v === null || v === undefined || v === "" ? "—"
   : typeof v === "object" ? esc(JSON.stringify(v)) : esc(v);
 const pill = (s) => s ? `<span class="pill ${esc(String(s).toLowerCase())}">${esc(s)}</span>` : "—";
+const usd = (v) => v === null || v === undefined || v === "" || isNaN(+v) ? "—" : "$" + (+v).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const pct = (v) => v === null || v === undefined ? "—" : (v * 100).toFixed(1) + "%";
+const when = (iso) => iso ? String(iso).replace("T", " ").replace("Z", " UTC").slice(0, 20) : "—";
+const isObj = (x) => x && typeof x === "object" && !Array.isArray(x);
+const LABEL = {scan_daily: "Pre-market scan", scan_orb: "Opening-range scan", news: "News", entry_check: "Check entry",
+  exit_plan: "Plan exit", timemachine: "Time Machine", budget_size: "Size trade", risk_check: "Risk check",
+  alerts_from_plan: "Alerts from plan", alerts_check: "Check alerts"};
 
-// Turn an object into key/value rows, or an array of objects into a table.
-function kv(obj, skip = []) {
-  const rows = Object.entries(obj || {}).filter(([k]) => !skip.includes(k) && !k.startsWith("_"));
+async function api(url, opts) {
+  const r = await fetch(url, {cache: "no-store", ...(opts || {})});
+  if (r.status === 401) { location.href = "/login"; throw new Error("login"); }
+  return r;
+}
+
+function dl(rows) {
+  rows = rows.filter(r => r && r[1] !== undefined);
   if (!rows.length) return `<p class="empty">nothing yet</p>`;
-  return `<dl class="kv">` + rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${fmt(v)}</dd>`).join("") + `</dl>`;
+  return `<dl class="kv">` + rows.map(([k, v, raw]) => `<dt>${esc(k)}</dt><dd>${raw ? v : fmt(v)}</dd>`).join("") + `</dl>`;
 }
 function table(rows, cols) {
   if (!rows || !rows.length) return `<p class="empty">nothing yet</p>`;
-  const head = cols.map(c => `<th>${esc(c.label)}</th>`).join("");
+  const head = cols.map(c => `<th class="${c.num ? "num" : ""}">${esc(c.label)}</th>`).join("");
   const body = rows.map(r => `<tr>${cols.map(c => {
     const v = c.get ? c.get(r) : r[c.key];
-    return `<td class="${c.num ? "num" : ""}">${c.pill ? pill(v) : fmt(v)}</td>`;
+    return `<td class="${c.num ? "num" : ""}">${c.html ? v : c.pill ? pill(v) : fmt(v)}</td>`;
   }).join("")}</tr>`).join("");
   return `<div style="overflow-x:auto"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 const card = (title, sub, html, cls = "") =>
   `<section class="card ${cls}"><h2>${esc(title)} ${sub ? `<small>${esc(sub)}</small>` : ""}</h2>${html}</section>`;
+const bad = (x) => isObj(x) && x._error ? `<p class="empty">${esc(x._error)}</p>` : "";
 
-function render(s) {
-  const plan = s.plan, entry = s.entry, risk = s.risk, broker = s.broker;
-  $("#meta").textContent = `project: ${s.project} · skills found: ${(s.skills_found || []).length}/11`;
-
-  const parts = [];
-
-  parts.push(card("Trade plan", plan ? (plan.ticker || "") : "", plan
-    ? kv(plan, ["_error"]) : `<p class="empty">Run the scanner, entry check and exit planner first.</p>`));
-
-  parts.push(card("Entry", entry ? (entry.ticker || "") : "", entry
-    ? kv(entry, ["bars", "_error"]) : `<p class="empty">No entry check yet. Type a ticker above and press Check entry.</p>`));
-
-  const orders = Array.isArray(s.orders) ? s.orders : (s.orders && s.orders.orders) || [];
-  parts.push(card("Proposed orders", "trader/orders.json", orders.length
-    ? table(orders, [
-        {label: "Symbol", key: "symbol"},
-        {label: "Side", key: "side"},
-        {label: "Qty", key: "qty", num: true},
-        {label: "Type", key: "type"},
-        {label: "Stop", get: r => r.stop_loss?.stop_price ?? r.stop_price},
-        {label: "Target", get: r => r.take_profit?.limit_price ?? r.limit_price},
-      ]) : `<p class="empty">No order yet. Run Size trade after a plan.</p>`));
-
-  const verdicts = Array.isArray(risk) ? risk : (risk && risk.verdicts) || [];
-  parts.push(card("Risk verdicts", "trader-risk", verdicts.length
-    ? table(verdicts, [
-        {label: "Symbol", key: "symbol"},
-        {label: "Verdict", key: "verdict", pill: true},
-        {label: "Reason", get: r => r.reason || (r.reasons || []).join("; ")},
-      ]) : `<p class="empty">Nothing checked yet. Run Risk check.</p>`));
-
-  const log = Array.isArray(broker) ? broker : (broker && broker.log) || [];
-  parts.push(card("Broker log", "trader-broker", log.length
-    ? table(log.slice(-12).reverse(), [
-        {label: "Time", key: "time"},
-        {label: "Symbol", key: "symbol"},
-        {label: "Status", key: "status", pill: true},
-        {label: "Max loss", key: "max_loss", num: true},
-      ]) : `<p class="empty">No orders placed or logged.</p>`));
-
-  const wl = Array.isArray(s.watchlist) ? s.watchlist : (s.watchlist && s.watchlist.hits) || [];
-  parts.push(card("Watchlist", "trader-scanner", wl.length
-    ? table(wl, [
-        {label: "Symbol", key: "symbol"},
-        {label: "Setup", key: "setup"},
-        {label: "Price", key: "price", num: true},
-        {label: "Note", get: r => r.note || r.reason},
-      ]) : `<p class="empty">Run the pre-market or opening-range scan.</p>`, "wide"));
-
-  parts.push(card("Portfolio", "trader/portfolio.json", kv(s.portfolio)));
-  parts.push(card("Alerts", "trader-alerts", s.alerts
-    ? (Array.isArray(s.alerts) ? table(s.alerts, [
-        {label: "Ticker", key: "ticker"}, {label: "Rule", key: "rule"},
-        {label: "State", key: "state", pill: true}]) : kv(s.alerts))
-    : `<p class="empty">No alert rules. Use trader-alerts to add some.</p>`));
-  parts.push(card("Time Machine", "trader-timemachine", kv(s.timemachine)));
-
-  $("#grid").innerHTML = parts.join("");
+/* ---------- cards: each reads the fields its tool writes ---------- */
+function planCard(p) {
+  if (!isObj(p)) return card("Trade plan", "trader-exit", `<p class="empty">No plan yet. Check entry, then Plan exit.</p>`);
+  return card("Trade plan", `${p.symbol || ""} ${p.date || ""}`, bad(p) || dl([
+    ["Entry", usd(p.entry) + (p.entry_time ? " at " + p.entry_time : " (no time: Time Machine needs one)")],
+    ["Stop", `${usd(p.stop)} · ${p.stop_label || ""}`], ["Target", `${usd(p.target)} · ${p.target_label || ""}`],
+    ["Risk a share", usd(p.risk_per_share)], ["Reward:risk", p.reward_risk], ["Flat by", (p.flat_by || "") + " New York"],
+    ["Made", when(p.created_at)]]));
 }
+function entryCard(e) {
+  if (!isObj(e)) return card("Entry", "trader-entry", `<p class="empty">No entry check yet. Type a ticker and press Check entry.</p>`);
+  const or = e.opening_range || {};
+  return card("Entry", `${e.symbol || ""} ${e.date || ""}`, bad(e) || dl([
+    ["Status", pill(e.status), true], ["Setup", `${e.setup || ""} on ${e.interval || ""} bars`],
+    ["Opening range", or.high ? `${usd(or.low)} to ${usd(or.high)} (${or.minutes} min)` : undefined],
+    ["Trigger level", usd(e.level)], ["Triggered at", e.price ? `${usd(e.price)} ${e.time || ""}` : undefined],
+    ["Why", e.reason || undefined], ["Checked", when(e.checked_at)]]));
+}
+function ordersCard(o) {
+  const list = isObj(o) ? o.orders || [] : Array.isArray(o) ? o : [];
+  return card("Proposed orders", isObj(o) && o.status ? o.status : "trader-budget", list.length
+    ? table(list, [
+        {label: "Symbol", key: "symbol"}, {label: "Side", key: "side"}, {label: "Qty", key: "qty", num: true},
+        {label: "Type", get: r => [r.type, r.order_class].filter(Boolean).join(", ")},
+        {label: "Stop", get: r => r.stop_loss_stop_price ?? r.stop_loss?.stop_price, num: true},
+        {label: "Target", get: r => r.take_profit_limit_price ?? r.take_profit?.limit_price, num: true}])
+      + (list[0].why ? `<p class="note">${esc(list[0].why)}</p>` : "") + `<p class="note">A proposal only: nothing is placed from this page.</p>`
+    : `<p class="empty">No order yet. Size trade turns the plan into one.</p>`);
+}
+function riskCard(r) {
+  const list = isObj(r) ? r.results || r.verdicts || [] : Array.isArray(r) ? r : [];
+  return card("Risk verdicts", isObj(r) && r.checked_at ? "checked " + when(r.checked_at) : "trader-risk", list.length
+    ? table(list, [
+        {label: "Symbol", key: "symbol"}, {label: "Verdict", key: "verdict", pill: true},
+        {label: "Max loss", get: r => usd(r.max_loss), num: true},
+        {label: "Reasons", html: true, get: r => esc([...(r.reasons || []), ...(r.warnings || []).map(w => "warning: " + w)].join("; ") || "all rules pass")}])
+    : `<p class="empty">Nothing checked yet. Run Risk check after Size trade.</p>`);
+}
+function brokerCard(b) {
+  const list = isObj(b) ? b.orders || b.log || [] : Array.isArray(b) ? b : [];
+  return card("Broker log", "trader-broker", list.length
+    ? table(list.slice(-12).reverse(), [
+        {label: "Time", get: r => (r.at || r.time || "").replace("T", " ").slice(0, 16)}, {label: "Symbol", key: "symbol"},
+        {label: "Status", key: "status", pill: true}, {label: "What", get: r => r.plain || ""},
+        {label: "Max loss", get: r => r.max_loss == null ? "" : usd(r.max_loss), num: true}])
+    : `<p class="empty">No orders placed or logged. Orders go through /trader-broker in Claude.</p>`);
+}
+function watchCard(w) {
+  const rows = Array.isArray(w) ? w : isObj(w) ? w.hits || w.watchlist || [] : [];
+  if (!rows.length) return card("Watchlist", "trader-scanner", `<p class="empty">No scan yet. Run Pre-market scan (before the open) or Opening-range scan (after 9:50).</p>`, "wide");
+  const show = watchAll ? rows : rows.slice(0, 25);
+  const meta = isObj(w) ? `${w.mode || ""} scan of ${w.as_of || "?"} · ${rows.length} hits from ${(w.scanned || 0).toLocaleString()} charts (${(w.universe || 0).toLocaleString()} in the list) · made ${when(w.created_at)}` : "";
+  return card("Watchlist", meta, table(show, [
+      {label: "Symbol", html: true, get: r => `<button class="sym" data-sym="${esc(r.symbol || r.ticker)}" title="Put in the ticker box">${esc(r.symbol || r.ticker)}</button>`},
+      {label: "Setups", get: r => (r.setups || [r.setup]).filter(Boolean).join(", ")},
+      {label: "Price", get: r => usd(r.price), num: true}, {label: "RSI", key: "rsi", num: true},
+      {label: "Volume", get: r => r.volume ? (+r.volume).toLocaleString() : "", num: true}])
+    + (rows.length > 25 ? `<p class="note"><button id="watchMore">${watchAll ? "Show the first 25" : `Show all ${rows.length}`}</button></p>` : "")
+    + `<p class="note">${esc((isObj(w) && w.note) || "A scan is a list of charts that match a rule, not a list of stocks to buy.")} Click a symbol to put it in the ticker box.</p>`, "wide");
+}
+function portfolioCard(p) {
+  if (!isObj(p)) return card("Portfolio", "trader/portfolio.json", `<p class="empty">No holdings recorded. trader-broker writes this when a fill is recorded.</p>`);
+  return card("Portfolio", "trader/portfolio.json", bad(p) || dl([["Cash", usd(p.cash)]]) + table(p.positions || [], [
+    {label: "Ticker", key: "ticker"}, {label: "Shares", key: "shares", num: true},
+    {label: "Cost", get: r => usd((r.lots || []).reduce((a, l) => a + (+l.cost || 0), 0)), num: true}]));
+}
+function alertsCard(a) {
+  const rules = isObj(a) ? a.rules || [] : Array.isArray(a) ? a : [];
+  return card("Alerts", "trader-alerts", rules.length ? table(rules, [
+      {label: "Symbol", key: "symbol"}, {label: "Type", key: "type"},
+      {label: "Level", get: r => r.price != null ? usd(r.price) : r.at ? r.at + " NY" : r.pct != null ? r.pct + "%" : ""},
+      {label: "Note", get: r => r.note || r.label || ""}, {label: "Day", key: "date"}])
+    : `<p class="empty">No alert rules. Alerts from plan adds the stop, target and flat-by time.</p>`);
+}
+function tmCard(t) {
+  if (!isObj(t) || !t.mc) return card("Time Machine", "trader-timemachine", bad(t) || `<p class="empty">Not run yet. It needs a plan with an entry time.</p>`);
+  const m = t.mc, h = t.history || {}, p = t.plan || {};
+  const seg = (v, c) => `<span style="width:${(v * 100).toFixed(1)}%;background:var(${c})" title="${pct(v)}"></span>`;
+  return card("Time Machine", `${p.symbol || ""} ${p.date || ""}`, `
+    <div class="bar" role="img" aria-label="Target first ${pct(m.p_target)}, stop first ${pct(m.p_stop)}, neither ${pct(m.p_neither)}">${seg(m.p_target, "--good")}${seg(m.p_stop, "--bad")}${seg(m.p_neither, "--line")}</div>`
+    + dl([["Target first", pct(m.p_target)], ["Stop first", pct(m.p_stop)], ["Neither by the close", pct(m.p_neither)],
+          ["Green at the end", pct(m.p_green)], ["Replays", (m.replays || 0).toLocaleString()],
+          ["Past sessions", h.sessions ? `${h.sessions} days: ${h.triggered} triggered, ${h.target} target, ${h.stop} stop, avg ${h.avg_R}R` : undefined]])
+    + (t.verdict ? `<p><b>${esc(t.verdict)}</b></p>` : "")
+    + (t.warnings || []).map(x => `<p class="note">&#9888; ${esc(x)}</p>`).join("")
+    + `<p class="note">${esc(t.note || "A simulation, not a prediction.")}</p>`);
+}
+let watchAll = false, lastState = null;
+function render(s) {
+  lastState = s;
+  $("#meta").textContent = `project: ${s.project} · skills found: ${(s.skills_found || []).length}/11`;
+  $("#steps").innerHTML = (s.steps || []).map(x => `<li class="${x.done ? "done" : ""}" title="${esc(x.detail)}">${x.done ? "&#10003;" : "&#9675;"} <b>${esc(x.step)}</b> ${esc(x.detail)}</li>`).join("");
+  $("#initRules").hidden = !!s.config;
+  $("#grid").innerHTML = [planCard(s.plan), entryCard(s.entry), ordersCard(s.orders), riskCard(s.risk),
+    tmCard(s.timemachine), alertsCard(s.alerts), portfolioCard(s.portfolio), brokerCard(s.broker), watchCard(s.watchlist)].join("");
+  (s.running || []).forEach(j => { if (!polling[j.id]) follow(j, document.querySelector(`button[data-run="${j.tool}"]`)); });
+}
+$("#grid").addEventListener("click", (ev) => {
+  const sym = ev.target.closest("[data-sym]");
+  if (sym) { $("#ticker").value = sym.dataset.sym; $("#ticker").focus(); return; }
+  if (ev.target.id === "watchMore") { watchAll = !watchAll; render(lastState); }
+});
 
 async function load() {
   try {
-    const r = await fetch("/api/state", {cache: "no-store"});
+    const r = await api("/api/state");
     render(await r.json());
   } catch (e) {
-    $("#meta").textContent = "could not reach the dashboard server";
+    if (e.message !== "login") $("#meta").textContent = "could not reach the dashboard server";
   }
 }
 
+/* ---------- running tools: start a job, then follow it until it ends ---------- */
+const polling = {};
+function setStat(text, cls) { const el = $("#runstat"); el.textContent = text; el.className = cls || ""; }
+const HINTS = [   // a tool's refusal, and which box on this page answers it
+  [/give --entry PRICE/, "Tip: to plan before a trigger, type an entry price (and a New York time for the Time Machine) in the boxes next to Plan exit."],
+  [/needs entry_time/, "Tip: press Plan exit again with an entry price and a time (HH:MM, New York), then run the Time Machine."],
+  [/no plan/i, "Tip: Check entry, then Plan exit, comes first."],
+  [/no orders file/, "Tip: press Size trade first."],
+  [/no rules in trader\/alerts\.json/, "Tip: press Alerts from plan first."]];
+function showJob(j) {
+  const err = (j.stderr || "").trim(), out = (j.stdout || "").trim();
+  const hint = j.status === "failed" ? (HINTS.find(([re]) => re.test(err)) || [])[1] : "";
+  $("#out").textContent = (out && err ? out + "\n\n" + err : out || err || "(no output)") + (hint ? "\n\n" + hint : "");
+}
+async function run(name, btn) {
+  const body = {ticker: $("#ticker").value.trim().toUpperCase(), entry: $("#entryPx").value.trim(), time: $("#entryTime").value.trim()};
+  if (btn.dataset.need === "ticker" && !/^[A-Z]{1,5}$/.test(body.ticker)) {
+    setStat("Type a ticker of 1 to 5 letters first.", "err"); $("#out").textContent = ""; $("#ticker").focus(); return;
+  }
+  setStat(`${LABEL[name]}: starting…`);
+  try {
+    const r = await api(`/api/run/${name}`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    const j = await r.json();
+    if (!r.ok) { setStat(`${LABEL[name]}: ${j.error || "refused (" + r.status + ")"}`, "err"); $("#out").textContent = j.error || ""; return; }
+    follow(j, btn);
+  } catch (e) { if (e.message !== "login") setStat(`${LABEL[name]}: request failed (${e.message})`, "err"); }
+}
+async function follow(job, btn) {
+  if (polling[job.id]) return;
+  polling[job.id] = true;
+  const label = btn ? btn.textContent : "";
+  if (btn) { btn.disabled = true; btn.textContent = "running…"; }
+  $("#out").scrollIntoView({block: "nearest", behavior: "smooth"});
+  try {
+    while (true) {
+      setStat(`${LABEL[job.tool]}: running ${Math.round(job.seconds)} s…`);
+      showJob(job);
+      if (job.status !== "running") break;
+      await new Promise(r => setTimeout(r, 1000));
+      const r = await api(`/api/job?id=${job.id}`);
+      if (!r.ok) { setStat(`${LABEL[job.tool]}: the server lost this run (restarted?)`, "err"); return; }
+      job = await r.json();
+    }
+    showJob(job);
+    const t = `${LABEL[job.tool]}: finished in ${job.seconds} s`;
+    if (job.status === "done") setStat(t + ".", "ok");
+    else if (job.status === "timeout") setStat(`${LABEL[job.tool]}: stopped after ${job.seconds} s (too slow). Try again later.`, "err");
+    else setStat(t + ` with a refusal or no result (exit ${job.code ?? "?"}). The reason is below.`, "no");
+    load();
+  } catch (e) { if (e.message !== "login") setStat(`${LABEL[job.tool]}: ${e.message}`, "err"); }
+  finally { delete polling[job.id]; if (btn) { btn.disabled = false; btn.textContent = label; } }
+}
+document.querySelectorAll("button[data-run]").forEach(b => b.addEventListener("click", () => run(b.dataset.run, b)));
+["#ticker", "#entryPx", "#entryTime"].forEach(id => $(id).addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter") run(id === "#ticker" ? "entry_check" : "exit_plan", document.querySelector(`button[data-run="${id === "#ticker" ? "entry_check" : "exit_plan"}"]`));
+}));
+$("#initRules").addEventListener("click", async () => {
+  const r = await api("/api/setup/rules", {method: "POST"}); const j = await r.json();
+  setStat(j.message, r.ok ? "ok" : "err"); load();
+});
+$("#refresh").addEventListener("click", () => { load(); loadBot(); loadBriefing(); });
+if (localStorage.getItem("botTheme")) document.documentElement.dataset.theme = localStorage.getItem("botTheme");
+$("#theme").addEventListener("click", () => {
+  const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  document.documentElement.dataset.theme = cur === "dark" ? "light" : "dark";
+  localStorage.setItem("botTheme", document.documentElement.dataset.theme);
+});
+
+/* ---------- bot summary (read-only) ---------- */
 async function loadBot() {
   try {
-    const s = await (await fetch("/api/bot", {cache: "no-store"})).json();
-    const h = await (await fetch("/api/bot/history", {cache: "no-store"})).json();
-    if (!s.available) {
-      $("#bot-out").textContent = s.message;
-    } else if (!s.session) {
+    const s = await (await api("/api/bot")).json();
+    const h = await (await api("/api/bot/history")).json();
+    if (!s.available || !s.session) {
       $("#bot-out").textContent = s.message;
     } else {
       $("#bot-day").textContent = s.day + " (" + s.mode + ")";
@@ -225,52 +388,22 @@ async function loadBot() {
       $("#bot-hist").textContent = tot + h.trades.map(t => `${t.closed_at.slice(0, 16)}  ${t.qty} sh  in ${t.entry}  out ${t.exit}  P&L ${t.pnl}  R ${t.r}  ${t.exit_reason}`).join("\n");
     }
   } catch (e) {
-    $("#bot-out").textContent = "could not load bot status";
+    if (e.message !== "login") $("#bot-out").textContent = "could not load bot status";
   }
 }
 
-async function run(name, btn) {
-  const body = {};
-  if (btn.dataset.ticker) {
-    body.ticker = $("#ticker").value.trim().toUpperCase();
-    if (!/^[A-Z]{1,5}$/.test(body.ticker)) {
-      $("#out-title").textContent = "";
-      $("#out").textContent = "Type a ticker of 1 to 5 letters first.";
-      return;
-    }
-  }
-  const label = btn.textContent;
-  btn.disabled = true; btn.textContent = "running…";
-  $("#out-title").textContent = `${name}${body.ticker ? " " + body.ticker : ""}`;
-  $("#out").textContent = "running…";
-  try {
-    const r = await fetch(`/api/run/${name}`, {method: "POST",
-      headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
-    const j = await r.json();
-    if (!r.ok) $("#out").textContent = "Error: " + (j.error || r.status);
-    else $("#out").textContent = (j.stdout || "") + (j.stderr ? "\n--- stderr ---\n" + j.stderr : "") || "(no output)";
-    await load();
-  } catch (e) {
-    $("#out").textContent = "Request failed: " + e;
-  } finally {
-    btn.disabled = false; btn.textContent = label;
-  }
-}
-
-document.querySelectorAll("button[data-run]").forEach(b => b.addEventListener("click", () => run(b.dataset.run, b)));
-$("#refresh").addEventListener("click", () => { load(); loadBot(); });
-
-// ---- Daily briefing (Claude) ----
+/* ---------- daily briefing (Claude) ---------- */
 async function loadBriefing() {
   try {
-    const j = await (await fetch("/api/briefing", {cache: "no-store"})).json();
+    const j = await (await api("/api/briefing")).json();
     $("#brief-date").textContent = j.date || "";
     if (j.text) $("#brief").textContent = j.text;
-    const s = await (await fetch("/api/schedule", {cache: "no-store"})).json();
-    let note = `auto every day at ${s.time}`;
+    const s = await (await api("/api/schedule")).json();
+    let note = `auto every day at ${s.time} New York`;
     if (s.running) note += " · running now";
     else if (s.last_run) note += ` · last run ${s.last_run}` + (s.last_result ? ` (${s.last_result})` : "");
     if (s.last_error) note += ` · problem: ${s.last_error}`;
+    note += s.telegram ? (s.telegram_error ? ` · Telegram: ${s.telegram_error}` : " · sent to Telegram") : " · Telegram off (phone messages not set up)";
     $("#brief-status").textContent = note;
   } catch (e) { /* server offline: keep placeholder */ }
 }
@@ -278,33 +411,34 @@ $("#brief-btn").addEventListener("click", async () => {
   const btn = $("#brief-btn");
   btn.disabled = true; $("#brief-status").textContent = "asking Claude… (about 20 to 60 seconds)";
   try {
-    const r = await fetch("/api/briefing", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
+    const r = await api("/api/briefing", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
     const j = await r.json();
     if (!r.ok) $("#brief").textContent = "Briefing not available: " + (j.error || r.status);
     else { $("#brief").textContent = j.text; $("#brief-date").textContent = j.date; }
     $("#brief-status").textContent = r.ok ? (j.cached ? "from earlier today" : "fresh") : "";
   } catch (e) {
-    $("#brief").textContent = "Request failed: " + e;
+    if (e.message !== "login") $("#brief").textContent = "Request failed: " + e;
   } finally { btn.disabled = false; }
 });
 
-// ---- The 11 skills, explained ----
+/* ---------- the 11 skills, explained ---------- */
 async function loadSkills() {
   try {
-    const list = await (await fetch("/api/skills", {cache: "no-store"})).json();
+    const list = await (await api("/api/skills")).json();
     $("#skills").innerHTML = list.map(s => s.missing
       ? card(s.name, "not installed", `<p class="empty">Install it into ~/.claude/skills to use it.</p>`)
       : card(s.title || s.name, s.command, `<p>${esc(s.description)}</p>` +
           (s.hint ? `<p class="meta">Takes: ${esc(s.hint)}</p>` : ""))
     ).join("");
-  } catch (e) { $("#skills").innerHTML = `<p class="empty">Could not load the skills list.</p>`; }
+  } catch (e) { if (e.message !== "login") $("#skills").innerHTML = `<p class="empty">Could not load the skills list.</p>`; }
 }
 
 loadBriefing();
 loadSkills();
 load();
 loadBot();
-setInterval(load, 15000);
+setInterval(() => { if (!Object.keys(polling).length) load(); }, 15000);
+setInterval(loadBot, 30000);
 </script>
 </body>
 </html>

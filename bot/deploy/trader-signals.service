@@ -1,0 +1,21 @@
+# systemd unit for the crypto and gold signal job (signals and a journal only: no orders).
+# Copy to /etc/systemd/system/trader-signals.service, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now trader-signals
+# The Telegram token lives in /etc/trader-bot.env (chmod 600, root-owned). Never in this file.
+[Unit]
+Description=Crypto and gold signals (hourly, journal and Telegram alerts, no orders)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=trader
+WorkingDirectory=/opt/trader-bot
+EnvironmentFile=/etc/trader-bot.env
+ExecStart=/usr/bin/python3 -m bot signals --loop
+Restart=on-failure
+RestartSec=60
+StandardOutput=append:/var/log/trader-signals.log
+StandardError=append:/var/log/trader-signals.log
+
+[Install]
+WantedBy=multi-user.target

@@ -166,6 +166,11 @@ class Store:
             (signal_id, rule, result, reason, utc_iso(time)))
         return cur.lastrowid
 
+    def latest_signal_id(self, candidate_id):
+        row = self.conn.execute("SELECT id FROM signals WHERE candidate_id = ? ORDER BY id DESC LIMIT 1",
+                                (candidate_id,)).fetchone()
+        return row[0] if row else None
+
     def risk_checks_for(self, signal_id):
         return _all(self.conn.execute(
             "SELECT * FROM risk_checks WHERE signal_id = ? ORDER BY id", (signal_id,)))
@@ -187,6 +192,10 @@ class Store:
 
     def set_order_status(self, order_id, status):
         self.conn.execute("UPDATE orders SET status = ? WHERE id = ?", (status, str(order_id)))
+
+    def set_order_time(self, order_id, when):
+        """Restart an order's clock (an approved order is sent later than it was saved)."""
+        self.conn.execute("UPDATE orders SET submitted_at = ? WHERE id = ?", (utc_iso(when), order_id))
 
     def set_broker_id(self, order_id, broker_id):
         self.conn.execute("UPDATE orders SET broker_id = ? WHERE id = ?", (str(broker_id), str(order_id)))
@@ -263,6 +272,115 @@ class Store:
             "SELECT o.* FROM orders o JOIN candidates c ON o.candidate_id = c.id"
             " WHERE c.session_id = ? ORDER BY o.submitted_at, o.id", (session_id,)))
 
+    # ----- read-only views for the dashboard ---------------------------------
+
+    def trades_detailed(self):
+        """Closed trades with ticker, session day and mode, oldest first."""
+        return _all(self.conn.execute(
+            "SELECT t.*, c.ticker, c.session_id, s.day, s.mode FROM trades t"
+            " JOIN candidates c ON t.candidate_id = c.id"
+            " JOIN sessions s ON c.session_id = s.id"
+            " WHERE t.closed_at IS NOT NULL ORDER BY t.closed_at, t.id"))
+
+    def list_sessions(self, limit=60):
+        return _all(self.conn.execute(
+            "SELECT * FROM sessions ORDER BY day DESC LIMIT ?", (limit,)))
+
+    def open_orders(self):
+        """Orders not in a final state, with their ticker and day."""
+        return _all(self.conn.execute(
+            "SELECT o.*, c.ticker, s.day FROM orders o"
+            " JOIN candidates c ON o.candidate_id = c.id JOIN sessions s ON c.session_id = s.id"
+            " WHERE o.status NOT IN ('FILLED', 'CANCELLED', 'CANCELED', 'REJECTED', 'EXPIRED', 'CLOSED')"
+            " ORDER BY o.submitted_at"))
+
+    def open_positions(self):
+        """Candidates in OPEN_POSITION, with the filled entry order if there is one."""
+        return _all(self.conn.execute(
+            "SELECT c.id AS candidate_id, c.ticker, s.day, o.qty, o.limit_cents, o.stop_cents,"
+            " o.target_cents, o.status AS order_status FROM candidates c"
+            " JOIN sessions s ON c.session_id = s.id"
+            " LEFT JOIN orders o ON o.candidate_id = c.id AND o.side = 'buy'"
+            " WHERE c.state = 'OPEN_POSITION' ORDER BY s.day, c.id"))
+
+    def candidate_story(self, candidate_id):
+        """Everything recorded about one candidate: signals with their risk checks, orders
+        with their fills, and the trade."""
+        cand = self.get_candidate(candidate_id)
+        if cand is None:
+            return None
+        signals = []
+        for sig in _all(self.conn.execute(
+                "SELECT * FROM signals WHERE candidate_id = ? ORDER BY time_utc, id", (candidate_id,))):
+            sig["risk_checks"] = self.risk_checks_for(sig["id"])
+            signals.append(sig)
+        orders = []
+        for o in _all(self.conn.execute(
+                "SELECT * FROM orders WHERE candidate_id = ? ORDER BY submitted_at", (candidate_id,))):
+            o["fills"] = self.fills_for(o["id"])
+            orders.append(o)
+        trades = _all(self.conn.execute(
+            "SELECT * FROM trades WHERE candidate_id = ? ORDER BY id", (candidate_id,)))
+        session = _one(self.conn.execute("SELECT * FROM sessions WHERE id = ?", (cand["session_id"],)))
+        return {"candidate": cand, "session": session, "signals": signals, "orders": orders,
+                "trades": trades}
+
+    def signals_recent(self, limit=200):
+        """Signals newest first, with ticker and day; risk checks are read separately."""
+        return _all(self.conn.execute(
+            "SELECT g.*, c.ticker, s.day, c.state FROM signals g"
+            " JOIN candidates c ON g.candidate_id = c.id JOIN sessions s ON c.session_id = s.id"
+            " ORDER BY g.time_utc DESC, g.id DESC LIMIT ?", (limit,)))
+
+    def risk_block_counts(self):
+        return _all(self.conn.execute(
+            "SELECT rule, COUNT(*) AS n FROM risk_checks WHERE result = 'BLOCK'"
+            " GROUP BY rule ORDER BY n DESC, rule"))
+
+    def candidate_state_counts(self):
+        return _all(self.conn.execute(
+            "SELECT state, COUNT(*) AS n FROM candidates GROUP BY state ORDER BY n DESC"))
+
+    def skip_reasons(self):
+        return _all(self.conn.execute(
+            "SELECT skip_reason FROM candidates WHERE skip_reason IS NOT NULL AND skip_reason != ''"))
+
+    def order_status_counts(self):
+        return _all(self.conn.execute(
+            "SELECT status, COUNT(*) AS n FROM orders GROUP BY status ORDER BY n DESC"))
+
+    def executions(self, limit=200):
+        """Buy orders with their ticker, day, the triggering signal and the fills."""
+        rows = _all(self.conn.execute(
+            "SELECT o.*, c.ticker, s.day,"
+            " (SELECT g.price_cents FROM signals g WHERE g.candidate_id = o.candidate_id"
+            "   ORDER BY g.time_utc DESC LIMIT 1) AS signal_cents,"
+            " (SELECT g.time_utc FROM signals g WHERE g.candidate_id = o.candidate_id"
+            "   ORDER BY g.time_utc DESC LIMIT 1) AS signal_time"
+            " FROM orders o JOIN candidates c ON o.candidate_id = c.id"
+            " JOIN sessions s ON c.session_id = s.id WHERE o.side = 'buy'"
+            " ORDER BY o.submitted_at DESC LIMIT ?", (limit,)))
+        for r in rows:
+            r["fills"] = self.fills_for(r["id"])
+        return rows
+
+    def search_events(self, text=None, limit=100, offset=0):
+        """Events across all days, newest first. `text` matches the event name or payload."""
+        sql = "SELECT e.*, s.day FROM events e LEFT JOIN sessions s ON e.session_id = s.id"
+        args = []
+        if text:
+            sql += " WHERE e.event LIKE ? OR e.payload LIKE ?"
+            args += [f"%{text}%", f"%{text}%"]
+        total = self.conn.execute(f"SELECT COUNT(*) FROM ({sql})", args).fetchone()[0]
+        rows = _all(self.conn.execute(sql + " ORDER BY e.time_utc DESC, e.id DESC LIMIT ? OFFSET ?",
+                                      args + [limit, offset]))
+        return rows, total
+
+    def halt_history(self, limit=50):
+        return _all(self.conn.execute(
+            "SELECT h.*, s.day FROM halts h JOIN sessions s ON h.session_id = s.id"
+            " ORDER BY h.id DESC LIMIT ?", (limit,)))
+
     def trades_for_session(self, session_id):
         return _all(self.conn.execute(
             "SELECT t.* FROM trades t JOIN candidates c ON t.candidate_id = c.id"
@@ -289,6 +407,9 @@ class Store:
         cur = self.conn.execute(
             "INSERT INTO events (session_id, time_utc, event, payload) VALUES (?, ?, ?, ?)",
             (session_id, utc_iso(time), event, text))
+        mirror = getattr(self, "mirror", None)
+        if mirror is not None:                   # logs.FileMirror in `bot run`
+            mirror(session_id, time, event, payload)
         return cur.lastrowid
 
     def list_events(self, limit=20, session_id=None):

@@ -343,6 +343,37 @@ These were not in v1 and are now tasks or rules:
 - Separate backtest database, so backtests never mix with live data (T20).
 - Settings history: every config change is recorded with its source (section 3).
 
+### Plan audit, December 2026 (code checked against BOT_PLAN_DETAILED.md)
+
+Closed in code, each with tests in `bot/tests/test_plan_gaps.py`:
+
+- Early closes: entry end, last trigger bar, flatten, report and backup move with a 13:00 close (`market_calendar.day_times`).
+- A breakout found late (restart, late data) expires as "breakout missed" instead of entering on an old bar.
+- Daily-loss check counts each open position's loss at its stop, not realized loss only (section 7 rule 4).
+- Unfilled entries are cancelled after 2 minutes and at the end of the entry window; a partial fill becomes the position.
+- An order whose send hit a network error is looked up by client id before it is called rejected; if the broker cannot be asked, it stays SENDING and reconciliation halts.
+- Broker GETs retry with backoff; order POSTs never retry. Clock, open-orders and quote calls added.
+- Reconcile at 08:30 as well as every 5 minutes; open bot orders unknown to the bot also halt.
+- Stale data over 2 minutes blocks decisions and alerts; 10 minutes stale halts entries for the day.
+- Stage-1 approval: /approve N and /reject N in Telegram, 2-minute timeout, risk check re-run at approval.
+- Section 5 skip rules: price and volume floor (Yahoo daily bars), earnings dates (config), SPY first-15-minute move, spread at the trigger (Alpaca IEX quote).
+- Daily report names the ticker and counts ERROR events; adds section 14 strategy warnings.
+- Events go to daily JSONL files too, pruned after 90 days; events CSV export in the panel.
+- Stage 1-4 progress and strategy health in the panel ("Stage & health" tab); pending approvals on the overview.
+
+Second audit (same month), closed with tests in `bot/tests/test_research.py`:
+
+- Live sizing used the whole Alpaca account (paper: $100,000) instead of `budget`; now capped at the budget.
+- Two positions at once were each sized against the full cash; cash used today is now committed and never reused the same day (no good-faith violations in a cash account).
+- Positions closed by the 15:55 flatten were never recorded as trades; the closing order is now tracked (also after a restart) and the trade recorded as "flatten".
+- The 08:30 pre-market scan from plan section 3 is wired in (`candidates_source`), with the listed common stock / ADR check and `max_candidates`.
+- A missing 5-minute bar during the session (a likely trading halt) skips the ticker for the day.
+- The market calendar covered only 2026-2027; 2024 and 2025 were added so 12-month backtests do not drop days.
+- Alpaca historical bars downloader, portfolio backtest with shared limits and time-ordered exits, Monte Carlo, quarter stability, robustness grid, and the plan's separate test for breakeven and partial exits.
+- Daily live-vs-replay drift check.
+
+Still open: run the history download and research report on real data (needs your keys), a news-halt source, a dependable earnings calendar.
+
 ---
 
 ## 6. Milestones and gates
@@ -411,7 +442,7 @@ The stage gates in the detailed plan start after M7.
 
 1. Git hosting: local only, or a private remote? A remote needs your account; I won't create one.
 2. Python version on the server (3.9 minimum tested).
-3. Paid market data feed before live trading, yes or no.
+3. Paid market data feed before live trading, yes or no. **Decided (for now): Yahoo's free feed.** Caveat: Yahoo's 5-minute history is short (days, not 12 months), so the 12-month validation gate needs another source of historical 5-minute bars. That is still open.
 4. Reviewer: you for every pull request, or automated tests plus your sign-off at each gate.
 5. Server location and provider, once you choose one.
 

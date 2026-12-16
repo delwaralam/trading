@@ -1,0 +1,16 @@
+{
+  "_comment": "Copy to bot/signals.json to change. Signals only: nothing here places an order. interval 1d = the daily rule that held up from 2021 on (CRYPTO_GOLD_PLAN.md section 10). target_r 0 = no fixed target, exit_low 0 = no channel exit, max_hold 0 = no time limit. Changing interval needs a new journal.",
+  "symbols": ["BTC-USD", "ETH-USD", "SOL-USD", "GC=F"],
+  "interval": "1d",
+  "lookback": 20,
+  "atr_n": 14,
+  "stop_atr": 2.0,
+  "target_r": 5.0,
+  "exit_low": 20,
+  "trend_ema": 200,
+  "max_hold": 0,
+  "allow_short": false,
+  "risk_usd": 100,
+  "telegram": true,
+  "fees": {}
+}

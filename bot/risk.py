@@ -29,7 +29,8 @@ def check(ctx, cfg):
 
     Required keys:
       kill_switch (bool), daily_halt (bool), trades_today (int),
-      day_loss_c (int, realized plus open loss so far today, >= 0),
+      day_loss_c (int, realized loss so far today plus the loss every open position
+                  would take at its stop, >= 0),
       ticker (str), entry_c, stop_c, target_c, qty (int), shares_cost_c (int),
       cash_c (int), equity_c (int), now (aware datetime, UTC),
       market_open (bool), data_age_seconds (float or None), trade_loss_c (int)
@@ -62,8 +63,10 @@ def check(ctx, cfg):
         return block("cash_buffer", "position does not fit the cash buffer")
 
     local = mc.to_ny(f["now"])
-    if not (_hm(cfg["no_entries_before"]) <= local.time() < _hm(cfg["no_entries_after"])):
-        return block("entry_window", f"outside the entry window {cfg['no_entries_before']} to {cfg['no_entries_after']}")
+    times = mc.day_times(local.date(), cfg)            # early closes end the window sooner
+    until = times["entries_until"] if times else _hm(cfg["no_entries_after"])
+    if not (_hm(cfg["no_entries_before"]) <= local.time() < until):
+        return block("entry_window", f"outside the entry window {cfg['no_entries_before']} to {until.strftime('%H:%M')}")
     if not f["market_open"]:
         return block("market", "market is closed")
     age = f["data_age_seconds"]

@@ -96,5 +96,44 @@ class AuditLog:
         return event_id
 
 
+def write_line(log_dir, session_id, time, event, payload):
+    """Append one redacted event to the day's JSON-lines file."""
+    log_dir = Path(log_dir)
+    log_dir.mkdir(parents=True, exist_ok=True)
+    line = {"time": store_module.utc_iso(time), "session_id": session_id, "event": event,
+            "payload": None if payload is None else redact(payload)}
+    with open(log_dir / f"{trading_day(time)}.jsonl", "a", encoding="utf-8") as f:
+        f.write(json.dumps(line, sort_keys=True, default=str) + "\n")
+        f.flush()
+
+
+class FileMirror:
+    """Store.mirror hook: after each database event, the same event goes to the day's file.
+    Used by `bot run`, so every event the live loop writes is in both places."""
+
+    def __init__(self, log_dir=LOG_DIR):
+        self.log_dir = Path(log_dir)
+
+    def __call__(self, session_id, time, event, payload):
+        write_line(self.log_dir, session_id, time, event, payload)
+
+
+KEEP_DAYS = 90           # plan section 15: keep 90 days of logs
+
+
+def prune(log_dir, now, keep_days=KEEP_DAYS):
+    """Delete daily log files older than keep_days. Returns the names removed."""
+    log_dir = Path(log_dir)
+    if not log_dir.is_dir():
+        return []
+    cutoff = trading_day(now - __import__("datetime").timedelta(days=keep_days))
+    gone = []
+    for f in sorted(log_dir.glob("????-??-??.jsonl")):
+        if f.stem < cutoff:
+            f.unlink()
+            gone.append(f.name)
+    return gone
+
+
 def now_utc():
     return datetime.now(timezone.utc)

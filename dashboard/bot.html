@@ -1,0 +1,1152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trading bot - Day Trader</title>
+<style>
+  :root { --bg:#f5f6f8; --card:#fff; --ink:#1b1f24; --muted:#6b7280; --line:#e3e6ea; --grid:#eef0f3;
+          --accent:#2563eb; --good:#15803d; --bad:#b91c1c; --warn:#b45309; --bar:#3b6fd8; --soft:#f0f3f8; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg:#0f1216; --card:#171b21; --ink:#e6e9ee; --muted:#8b95a3; --line:#262c35;
+            --grid:#20262e; --accent:#60a5fa; --good:#4ade80; --bad:#f87171; --warn:#fbbf24; --bar:#6c9cf0; --soft:#1d232b; }
+  }
+  :root[data-theme="dark"] { --bg:#0f1216; --card:#171b21; --ink:#e6e9ee; --muted:#8b95a3; --line:#262c35;
+            --grid:#20262e; --accent:#60a5fa; --good:#4ade80; --bad:#f87171; --warn:#fbbf24; --bar:#6c9cf0; --soft:#1d232b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  header { position:sticky; top:0; z-index:5; display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center;
+           justify-content:space-between; padding:12px 16px; background:var(--card); border-bottom:1px solid var(--line); }
+  h1 { font-size:18px; margin:0; }
+  h2 { font-size:15px; margin:0 0 10px; }
+  h3 { font-size:13px; margin:14px 0 6px; color:var(--muted); font-weight:600; }
+  a { color:var(--accent); text-decoration:none; }
+  .hdr-right { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .tabs { display:flex; gap:4px; padding:10px 16px 0; flex-wrap:wrap; }
+  .tab { border:1px solid var(--line); background:var(--card); color:var(--ink); padding:7px 14px;
+         border-radius:8px 8px 0 0; cursor:pointer; font:inherit; }
+  .tab[aria-selected="true"] { font-weight:600; color:var(--accent); border-bottom:2px solid var(--accent); }
+  .view { display:none; } .view.on { display:block; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; padding:14px 16px; }
+  .wide { grid-column:1/-1; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; overflow:auto; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; padding:14px 16px 0; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  .tile .lab { color:var(--muted); font-size:12px; }
+  .tile .val { font-size:22px; font-weight:600; margin-top:2px; font-variant-numeric:tabular-nums; }
+  .tile .sub { color:var(--muted); font-size:12px; }
+  .meta { color:var(--muted); font-size:12px; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; border:1px solid var(--line); margin:0 4px 4px 0; }
+  .ok { color:var(--good); } .bad { color:var(--bad); } .warn { color:var(--warn); }
+  table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--muted); font-weight:500; background:var(--card); }
+  th.sort { cursor:pointer; user-select:none; } th.sort:hover { color:var(--ink); }
+  td.num, th.num { text-align:right; }
+  tr.click { cursor:pointer; } tr.click:hover td { background:var(--soft); }
+  input, select, button { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:8px;
+                          background:var(--card); color:var(--ink); }
+  button { cursor:pointer; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+  .kv td:first-child { color:var(--muted); width:45%; }
+  table.wrap td { white-space:normal; }
+  .note { font-size:12px; color:var(--muted); margin:10px 0 0; }
+  .gauge { margin:8px 0 12px; }
+  .gauge .top { display:flex; justify-content:space-between; font-size:13px; }
+  .gauge .track { height:8px; background:var(--grid); border-radius:4px; margin-top:4px; overflow:hidden; }
+  .gauge .fill { height:100%; border-radius:4px; background:var(--good); }
+  .gauge .fill.mid { background:var(--warn); } .gauge .fill.full { background:var(--bad); }
+  .banner { margin:12px 16px 0; padding:10px 12px; border-radius:10px; border:1px solid var(--bad); background:var(--card); }
+  svg text { fill:var(--muted); font-size:11px; }
+  .chart { position:relative; }
+  .tip { position:absolute; pointer-events:none; background:var(--card); border:1px solid var(--line); border-radius:8px;
+         padding:6px 8px; font-size:12px; box-shadow:0 4px 12px rgba(0,0,0,.12); display:none; white-space:nowrap; z-index:3; }
+  .toggle { font-size:12px; margin-left:8px; padding:2px 8px; }
+  dialog { border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink);
+           width:min(760px,94vw); max-height:86vh; padding:0; }
+  dialog::backdrop { background:rgba(0,0,0,.4); }
+  .dlg-h { display:flex; justify-content:space-between; align-items:center; padding:12px 14px; border-bottom:1px solid var(--line);
+           position:sticky; top:0; background:var(--card); }
+  .dlg-b { padding:12px 14px; }
+  .timeline { border-left:2px solid var(--line); margin:8px 0 0 6px; padding-left:14px; }
+  .timeline .step { margin:0 0 12px; position:relative; }
+  .timeline .step::before { content:""; position:absolute; left:-21px; top:5px; width:8px; height:8px; border-radius:50%;
+                            background:var(--card); border:2px solid var(--accent); }
+  .empty { color:var(--muted); font-size:13px; padding:8px 0; }
+  .stopbtn { background:var(--bad); color:#fff; border-color:var(--bad); font-weight:600; }
+  .live-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(460px,1fr)); gap:14px; padding:14px 16px; }
+  .live-head { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:baseline; margin-bottom:6px; }
+  .live-head .sym { font-size:17px; font-weight:700; }
+  .live-head .px { font-size:17px; font-variant-numeric:tabular-nums; }
+  .legend { display:flex; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin:4px 0; }
+  .legend i { display:inline-block; width:14px; height:0; border-top:2px solid; vertical-align:middle; margin-right:4px; }
+  .legend i.band { height:10px; border:0; opacity:.35; }
+  .funnel .bar { height:22px; border-radius:0 4px 4px 0; background:var(--bar); }
+  .funnel .lab { display:flex; justify-content:space-between; font-size:13px; margin-top:8px; }
+  .check { display:grid; grid-template-columns:1fr auto; gap:2px 10px; margin:8px 0; }
+  .pager { display:flex; gap:8px; align-items:center; margin-top:10px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Trading bot</h1>
+    <div class="meta"><span id="now">loading...</span> &middot; <span id="clock">-</span></div>
+  </div>
+  <div class="hdr-right">
+    <label class="meta"><input type="checkbox" id="auto" checked> Auto-refresh 30 s</label>
+    <button id="refresh">Refresh</button>
+    <button id="stopBtn" class="stopbtn" title="Halt new entries">Emergency stop</button>
+    <button id="theme" title="Switch light and dark">Theme</button>
+    <a href="/">Tools and skills</a>
+    <a href="/logout">Log out</a>
+  </div>
+</header>
+
+<div id="haltBanner"></div>
+
+<nav class="tabs" role="tablist">
+  <button class="tab" role="tab" data-view="overview" aria-selected="true">Overview</button>
+  <button class="tab" role="tab" data-view="live" aria-selected="false">Live market</button>
+  <button class="tab" role="tab" data-view="trades" aria-selected="false">Trades</button>
+  <button class="tab" role="tab" data-view="analytics" aria-selected="false">Analytics</button>
+  <button class="tab" role="tab" data-view="decisions" aria-selected="false">Decisions</button>
+  <button class="tab" role="tab" data-view="execution" aria-selected="false">Execution and broker</button>
+  <button class="tab" role="tab" data-view="gate" aria-selected="false">Stage &amp; health</button>
+  <button class="tab" role="tab" data-view="sessions" aria-selected="false">Days and halts</button>
+  <button class="tab" role="tab" data-view="log" aria-selected="false">Event log</button>
+  <button class="tab" role="tab" data-view="markets" aria-selected="false">Crypto &amp; gold</button>
+  <button class="tab" role="tab" data-view="research" aria-selected="false">Research</button>
+  <button class="tab" role="tab" data-view="system" aria-selected="false">System</button>
+</nav>
+
+<section class="view on" id="v-overview">
+  <div class="tiles" id="tiles"></div>
+  <div class="grid">
+    <section class="card">
+      <h2>Today's limits</h2>
+      <div id="gauges"></div>
+      <div id="canEnter" class="meta"></div>
+    </section>
+    <section class="card">
+      <h2>Equity</h2>
+      <div class="chart" id="eqMini"></div>
+    </section>
+    <section class="card">
+      <h2>Open positions</h2>
+      <table><thead><tr><th>Ticker</th><th class="num">Qty</th><th class="num">Entry</th><th class="num">Stop</th><th class="num">Target</th><th>Order</th></tr></thead>
+        <tbody id="positions"></tbody></table>
+      <h3>Working orders</h3>
+      <table><thead><tr><th>Ticker</th><th>Side</th><th class="num">Qty</th><th class="num">Limit</th><th>Status</th></tr></thead>
+        <tbody id="orders"></tbody></table>
+    </section>
+    <section class="card" id="pendCard" hidden>
+      <h2>Waiting for your approval</h2>
+      <table><thead><tr><th>#</th><th>Ticker</th><th class="num">Qty</th><th class="num">Limit</th><th class="num">Stop</th><th class="num">Risk</th><th class="num">Time left</th></tr></thead>
+        <tbody id="pending"></tbody></table>
+      <p class="note">Answer in Telegram with /approve N or /reject N. The panel cannot approve: approvals come from your Telegram chat only. No answer in time means nothing is sent.</p>
+    </section>
+    <section class="card">
+      <h2>Candidates today</h2>
+      <table><thead><tr><th>Ticker</th><th>State</th><th>Why</th></tr></thead><tbody id="cands"></tbody></table>
+    </section>
+    <section class="card wide">
+      <h2>Recent events (today)</h2>
+      <div class="row"><input id="evFilter" placeholder="Filter events, e.g. SIGNAL"></div>
+      <table><thead><tr><th>UTC</th><th>Event</th><th>Detail</th></tr></thead><tbody id="events"></tbody></table>
+    </section>
+  </div>
+</section>
+
+<section class="view" id="v-live">
+  <div class="row" style="padding:12px 16px 0">
+    <span class="meta" id="liveMeta">Loading market data...</span>
+  </div>
+  <div class="live-grid" id="liveCards"></div>
+  <p class="note" style="padding:0 16px">Prices: Yahoo 5-minute bars, the same feed the bot uses, refreshed at most once a minute. Open P&amp;L uses the last bar close, not a live quote.</p>
+</section>
+
+<section class="view" id="v-decisions">
+  <div class="grid">
+    <section class="card"><h2>Candidate funnel (all days)</h2><div id="funnel" class="funnel"></div></section>
+    <section class="card"><h2>Risk rules that blocked</h2><div id="blocks"></div>
+      <h3>Why candidates were skipped</h3><div id="skips"></div></section>
+    <section class="card wide">
+      <h2>Signals (newest first)</h2>
+      <table><thead><tr><th>Day</th><th>UTC</th><th>Ticker</th><th class="num">Price</th><th class="num">Volume</th><th>Result</th><th>Risk</th><th>Final state</th></tr></thead>
+        <tbody id="sigRows"></tbody></table>
+    </section>
+  </div>
+</section>
+
+<section class="view" id="v-execution">
+  <div class="tiles" id="exTiles"></div>
+  <div class="grid">
+    <section class="card wide">
+      <h2>Broker account (Alpaca, read only)</h2>
+      <div id="brokerBox">Loading...</div>
+    </section>
+    <section class="card wide">
+      <h2>Order fills</h2>
+      <table><thead><tr><th>Day</th><th>Ticker</th><th>Status</th><th class="num">Qty</th><th class="num">Signal</th><th class="num">Limit</th><th class="num">Fill</th><th class="num">Slippage</th><th class="num">Signal to fill</th></tr></thead>
+        <tbody id="exRows"></tbody></table>
+      <p class="note">Slippage is the average fill against the signal bar's close, in basis points (100 bps = 1%). Positive means you paid more.</p>
+    </section>
+  </div>
+</section>
+
+<section class="view" id="v-gate">
+  <div class="grid">
+    <section class="card">
+      <h2>Stage</h2>
+      <div id="stageBox"></div>
+      <p class="note">Plan section 4. Stage 1 is supervised paper trading: you approve each order in Telegram. You move to the next stage by changing the config by hand.</p>
+    </section>
+    <section class="card">
+      <h2>Strategy health</h2>
+      <div id="healthBox"></div>
+      <p class="note">Plan section 14. A failing check means: stop and look at the strategy. The bot does not change its own rules.</p>
+    </section>
+    <section class="card">
+      <h2>Today's screens</h2>
+      <div id="screenBox"></div>
+    </section>
+    <section class="card">
+      <h2>Skip rules and approval settings</h2>
+      <div id="ruleBox"></div>
+    </section>
+    <section class="card wide">
+      <h2>Validation gate progress</h2>
+      <div id="gateBox"></div>
+      <p class="note">Measured on trades the bot has recorded, split 70/30 by day into in-sample and out-of-sample. Live trading stays off until the gate passes on 12 months of historical data, and you set live_confirmed by hand.</p>
+    </section>
+  </div>
+</section>
+
+<section class="view" id="v-markets">
+  <div id="mkStale" class="banner" hidden></div>
+  <div class="tiles" id="mkTiles"></div>
+  <div class="grid" id="mkCards"></div>
+  <div class="grid">
+    <section class="card wide">
+      <h2>Forward test vs backtest</h2>
+      <div id="mkCompare"></div>
+      <p class="note">The backtest is all the history Yahoo gives: 10 years of daily bars (2 years for hourly). The forward test is what the rule did after the journal started, scored the same way. Trend rules make most of their profit in a few big trades, so a handful of signals proves little; the drift check shows whether the live process matches the backtest. If forward numbers fall below the backtest's worst 5%, stop and find out why.</p>
+    </section>
+    <section class="card">
+      <h2>Gate to paper trading</h2>
+      <div id="mkGate"></div>
+    </section>
+    <section class="card">
+      <h2>The rule</h2>
+      <div id="mkRule"></div>
+    </section>
+    <section class="card wide">
+      <h2>Signal journal <span class="meta" id="mkCount"></span></h2>
+      <div id="mkJournal"></div>
+    </section>
+    <section class="card wide">
+      <h2>Ratio calculator: what a win rate and reward:risk really give</h2>
+      <form class="row" id="ratioForm">
+        <label>Win % <input name="win" type="number" step="1" min="1" max="99" value="30" style="width:70px"></label>
+        <label>Reward:risk <input name="rr" type="number" step="0.1" min="0.5" max="20" value="3" style="width:70px"></label>
+        <label>Trades a day <input name="trades" type="number" step="0.001" min="0.01" max="50" value="3" style="width:80px"></label>
+        <label>Days <input name="days" type="number" step="1" min="1" max="1000" value="250" style="width:70px"></label>
+        <label>Risk % a trade <input name="risk" type="number" step="0.1" min="0.05" max="20" value="1" style="width:70px"></label>
+        <label>Fee % a side <input name="fee" type="number" step="0.01" min="0" max="5" value="0.25" style="width:75px"></label>
+        <label>Slippage % <input name="slip" type="number" step="0.01" min="0" max="5" value="0.05" style="width:75px"></label>
+        <label>Stop % away <input name="stop" type="number" step="0.1" min="0.05" max="50" value="2" style="width:70px"></label>
+        <label>Daily target $ <input name="target" type="number" step="50" min="1" value="1000" style="width:90px"></label>
+        <button type="submit">Work it out</button>
+        <span class="meta">Presets:</span>
+        <button type="button" data-preset="crypto">Crypto on Alpaca</button>
+        <button type="button" data-preset="gold">Gold futures</button>
+        <button type="button" data-preset="daily">Daily trend rule (as tested)</button>
+      </form>
+      <div id="ratioOut"></div>
+      <p class="note">Plain math on the numbers you type: no account data is read. Educational only, not financial advice.</p>
+    </section>
+  </div>
+</section>
+
+<section class="view" id="v-research">
+  <div id="resEmpty" class="card" hidden style="margin:16px">
+    <h2>No research report yet</h2>
+    <p>Download history once, then run the report. Both read your Alpaca keys from the environment; no orders are sent.</p>
+    <pre>python3 -m bot history --symbols TSLA,NVDA,AMD --from 2025-12-01
+python3 -m bot research --symbols TSLA,NVDA,AMD --from 2025-12-01 --grid</pre>
+    <div id="resCache" class="meta"></div>
+  </div>
+  <div id="resBody">
+    <div class="tiles" id="resTiles"></div>
+    <div class="grid">
+      <section class="card wide">
+        <h2>Backtest equity (all tickers, shared limits)</h2>
+        <div class="chart" id="resEq"></div>
+        <p class="note" id="resData"></p>
+      </section>
+      <section class="card">
+        <h2>Validation gate (70/30 split)</h2>
+        <div id="resGate"></div>
+      </section>
+      <section class="card">
+        <h2>Monte Carlo</h2>
+        <div id="resMc"></div>
+        <p class="note">The same trades in 2,000 random orders. If the 10% drawdown chance is high, the gate result is luckier than it looks.</p>
+      </section>
+      <section class="card wide">
+        <h2>Profit by quarter</h2>
+        <div class="chart" id="resQ"></div>
+        <div id="resQNote" class="meta"></div>
+      </section>
+      <section class="card">
+        <h2>Exit variants (plan 7A: separate test)</h2>
+        <div id="resVar"></div>
+        <p class="note">Research only. Live trading keeps the plan's exits until you change the plan after a full review.</p>
+      </section>
+      <section class="card">
+        <h2>By ticker and by exit</h2>
+        <div id="resTick"></div><div id="resExit"></div>
+      </section>
+      <section class="card wide">
+        <h2>Robustness grid</h2>
+        <div id="resGrid"></div>
+        <p class="note">Expectancy per trade with each setting one step either side of the config (bold). A plateau of positive cells is a good sign; one good cell among losers is likely luck. Never pick new settings from this table.</p>
+      </section>
+      <section class="card wide">
+        <h2>Why setups were skipped in the backtest</h2>
+        <div id="resSkips"></div>
+      </section>
+    </div>
+  </div>
+  <div class="grid">
+    <section class="card wide">
+      <h2>Live vs replay (daily drift check)</h2>
+      <div id="driftBox"></div>
+      <p class="note">After each close the bot replays the day and compares. "Explained" means live had a reason the replay cannot see (spread, your approval, stale data). "Unexplained" needs a look.</p>
+    </section>
+  </div>
+</section>
+
+<section class="view" id="v-log">
+  <div class="grid">
+    <section class="card wide">
+      <div class="row"><input id="logQ" placeholder="Search events, e.g. KILL or TSLA"><button id="logGo">Search</button><span class="meta" id="logCount"></span>
+        <a href="/api/bot/events.csv" download>Download all events (CSV)</a></div>
+      <table><thead><tr><th>Day</th><th>UTC</th><th>Event</th><th>Detail</th></tr></thead><tbody id="logRows"></tbody></table>
+      <div class="pager"><button id="logPrev">Newer</button><span class="meta" id="logPage"></span><button id="logNext">Older</button></div>
+    </section>
+    <section class="card wide">
+      <h2>Settings changes</h2>
+      <table><thead><tr><th>UTC</th><th>Setting</th><th>Old</th><th>New</th><th>Source</th></tr></thead><tbody id="setRows"></tbody></table>
+    </section>
+  </div>
+</section>
+
+<section class="view" id="v-trades">
+  <div class="grid">
+    <section class="card wide">
+      <div class="row">
+        <label>From <input type="date" id="fFrom"></label>
+        <label>To <input type="date" id="fTo"></label>
+        <label>Outcome <select id="fOut"><option value="">all</option><option value="win">wins</option><option value="loss">losses</option></select></label>
+        <label>Ticker <select id="fTicker"><option value="">all</option></select></label>
+        <label>Exit <select id="fExit"><option value="">all</option></select></label>
+        <input id="fText" placeholder="Search">
+        <button id="fClear">Clear</button>
+        <a href="/api/bot/trades.csv" download>Download CSV</a>
+      </div>
+      <div class="row" id="fTotals"></div>
+      <table>
+        <thead><tr>
+          <th class="sort" data-k="closed_at">Closed (UTC)</th><th class="sort" data-k="ticker">Ticker</th>
+          <th class="sort num" data-k="qty">Qty</th><th class="sort num" data-k="entry">Entry</th>
+          <th class="sort num" data-k="exit">Exit</th><th class="sort num" data-k="pnl">P&amp;L</th>
+          <th class="sort num" data-k="r">R</th><th class="sort" data-k="exit_reason">Exit</th><th>Mode</th>
+        </tr></thead>
+        <tbody id="tradeRows"></tbody>
+      </table>
+      <p class="note">Click a trade to see its full story: range, signal, every risk check, orders and fills.</p>
+    </section>
+  </div>
+</section>
+
+<section class="view" id="v-analytics">
+  <div class="tiles" id="aTiles"></div>
+  <div class="grid">
+    <section class="card wide">
+      <h2>Equity curve <button class="toggle" data-table="eq">Table</button></h2>
+      <div class="chart" id="eqChart"></div><div id="eqTable" hidden></div>
+    </section>
+    <section class="card wide">
+      <h2>Drawdown from peak <button class="toggle" data-table="dd">Table</button></h2>
+      <div class="chart" id="ddChart"></div><div id="ddTable" hidden></div>
+    </section>
+    <section class="card wide">
+      <h2>Daily P&amp;L <button class="toggle" data-table="daily">Table</button></h2>
+      <div class="chart" id="dailyChart"></div><div id="dailyTable" hidden></div>
+    </section>
+    <section class="card">
+      <h2>R-multiple distribution <button class="toggle" data-table="r">Table</button></h2>
+      <div class="chart" id="rChart"></div><div id="rTable" hidden></div>
+    </section>
+    <section class="card"><h2>By exit reason</h2><div id="byExit"></div></section>
+    <section class="card"><h2>By ticker</h2><div id="byTicker"></div></section>
+    <section class="card"><h2>By weekday</h2><div id="byWeekday"></div></section>
+    <section class="card"><h2>By hour closed (New York)</h2><div id="byHour"></div></section>
+  </div>
+</section>
+
+<section class="view" id="v-sessions">
+  <div class="grid">
+    <section class="card wide">
+      <h2>Trading days (newest first)</h2>
+      <table><thead><tr><th>Day</th><th>Mode</th><th>Status</th><th class="num">Candidates</th><th class="num">Trades</th><th class="num">P&amp;L</th></tr></thead>
+        <tbody id="sessRows"></tbody></table>
+    </section>
+    <section class="card wide">
+      <h2>Halt history</h2>
+      <table><thead><tr><th>Day</th><th>Kind</th><th>Reason</th><th>Set (UTC)</th><th>Cleared</th><th>By</th></tr></thead>
+        <tbody id="haltRows"></tbody></table>
+      <p class="note">Only a person can clear a manual halt, from Telegram. This page cannot clear halts.</p>
+    </section>
+  </div>
+</section>
+
+<section class="view" id="v-system">
+  <div class="grid">
+    <section class="card">
+      <h2>Health</h2>
+      <div id="health">loading...</div>
+      <table class="kv"><tbody id="heartbeat"></tbody></table>
+    </section>
+    <section class="card">
+      <h2>Keys and channels</h2>
+      <table class="kv"><tbody id="keys"></tbody></table>
+      <p class="note">Shows only whether each value is set. Values are never shown.</p>
+    </section>
+    <section class="card">
+      <h2>Settings (read only)</h2>
+      <table class="kv"><tbody id="config"></tbody></table>
+      <p class="note">To change a setting, edit bot/config.json on the server and restart the bot.</p>
+    </section>
+    <section class="card">
+      <h2>Server</h2>
+      <table class="kv"><tbody id="sysRows"></tbody></table>
+    </section>
+    <section class="card">
+      <h2>Backups (newest first)</h2>
+      <table><thead><tr><th>File</th><th class="num">Size</th><th>Checksum</th></tr></thead><tbody id="backups"></tbody></table>
+    </section>
+  </div>
+</section>
+
+<dialog id="stopDlg">
+  <div class="dlg-h"><strong>Emergency stop</strong><button id="stopCancel">Cancel</button></div>
+  <div class="dlg-b">
+    <p>This sets a manual halt: the bot opens <b>no new trades</b> until you send <code>/start</code> in Telegram.</p>
+    <p class="meta">It does not close positions or cancel orders. Open positions keep their stop and target at the broker. To close everything, use Telegram /flatten.</p>
+    <div class="row"><input id="stopWord" placeholder="Type STOP" autocomplete="off"><button id="stopGo" class="stopbtn">Stop new entries</button></div>
+    <div id="stopMsg" class="meta"></div>
+  </div>
+</dialog>
+
+<dialog id="story">
+  <div class="dlg-h"><strong id="storyTitle">Trade</strong><button id="storyClose">Close</button></div>
+  <div class="dlg-b" id="storyBody"></div>
+</dialog>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = (v) => (v === null || v === undefined) ? "-" : (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const signed = (v) => (v > 0 ? "+" : "") + money(v);
+const pct = (v) => v === null || v === undefined ? "-" : (v * 100).toFixed(1) + "%";
+const kv = (rows) => rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join("");
+const empty = (cols, text) => `<tr><td colspan="${cols}" class="empty">${esc(text)}</td></tr>`;
+const utc16 = (t) => esc(String(t || "").slice(0, 16).replace("T", " "));
+let DATA = null, sortKey = "closed_at", sortDir = -1;
+
+/* tabs and theme */
+document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => showTab(t.dataset.view)));
+function showTab(v) {
+  document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", t.dataset.view === v));
+  document.querySelectorAll(".view").forEach(x => x.classList.toggle("on", x.id === "v-" + v));
+  history.replaceState(null, "", "#" + v);
+  if (DATA) renderCharts();
+  if (v === "live") loadLive();
+  if (v === "execution") loadBroker();
+  if (v === "log") loadLog();
+  if (v === "research") loadResearch();
+  if (v === "markets") { loadMarkets(); if (!$("#ratioOut").innerHTML) runRatios(); }
+}
+if (localStorage.getItem("botTheme")) document.documentElement.dataset.theme = localStorage.getItem("botTheme");
+$("#theme").addEventListener("click", () => {
+  const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  document.documentElement.dataset.theme = cur === "dark" ? "light" : "dark";
+  localStorage.setItem("botTheme", document.documentElement.dataset.theme);
+  if (DATA) renderCharts();
+  renderLive();
+});
+
+/* market clock */
+let clockSecs = null, clockData = null;
+function renderClock() {
+  if (!clockData) return;
+  if (clockSecs === null) { $("#clock").textContent = "Market " + clockData.phase; return; }
+  const s = Math.max(0, clockSecs), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+  const t = h > 23 ? `${Math.floor(h / 24)}d ${h % 24}h ${String(m).padStart(2, "0")}m` : `${h}h ${String(m).padStart(2, "0")}m ${String(sec).padStart(2, "0")}s`;
+  $("#clock").innerHTML = `Market <b class="${clockData.phase === "open" ? "ok" : ""}">${esc(clockData.phase)}</b>, ${esc(clockData.next_label)} in ${t}`;
+}
+setInterval(() => { if (clockSecs !== null) { clockSecs--; renderClock(); } }, 1000);
+
+/* overview */
+function tile(label, value, sub, cls) {
+  return `<div class="tile"><div class="lab">${esc(label)}</div><div class="val ${cls || ""}">${value}</div><div class="sub">${sub || ""}</div></div>`;
+}
+function gauge(label, used, limit, fmt) {
+  const frac = limit ? Math.min(1, used / limit) : 0, cls = frac >= 1 ? "full" : frac >= 0.66 ? "mid" : "";
+  return `<div class="gauge"><div class="top"><span>${esc(label)}</span><span>${fmt(used)} of ${limit == null ? "-" : fmt(limit)}</span></div>
+    <div class="track" role="meter" aria-valuenow="${used}" aria-valuemin="0" aria-valuemax="${limit}" aria-label="${esc(label)}"><div class="fill ${cls}" style="width:${frac * 100}%"></div></div></div>`;
+}
+function renderOverview(o) {
+  const r = o.risk, a = o.analytics, s = o.status, sum = a.available ? a.summary : null;
+  $("#tiles").innerHTML = [
+    tile("P&L today", signed(r.pnl_today || 0), r.session ? "closed trades today" : "no session today", (r.pnl_today || 0) < 0 ? "bad" : ""),
+    tile("Total P&L", sum ? signed(sum.total_pnl) : "-", sum ? `${sum.trades} trades` : "no trades yet", sum && sum.total_pnl < 0 ? "bad" : ""),
+    tile("Win rate", sum ? pct(sum.win_rate) : "-", sum && sum.breakeven_win_rate !== null ? `needs ${sum.breakeven_win_rate.toFixed(2)}:1 to break even` : ""),
+    tile("Avg R", sum ? sum.avg_r.toFixed(2) : "-", sum ? "expectancy " + money(sum.expectancy_usd) : ""),
+    tile("Max drawdown", sum ? sum.max_drawdown_pct + "%" : "-", "of starting equity"),
+    tile("Mode", s.mode ? esc(s.mode) : "-", s.session ? "session " + esc(s.session.status) : "")
+  ].join("");
+  const L = r.limits;
+  $("#gauges").innerHTML = gauge("Trades sent", L.trades.used, L.trades.limit, v => v)
+    + gauge("Loss today", L.daily_loss_usd.used, L.daily_loss_usd.limit, v => "$" + Number(v).toFixed(2))
+    + gauge("Losses in a row", L.consecutive_losses.used, L.consecutive_losses.limit, v => v);
+  $("#canEnter").innerHTML = r.can_enter == null ? "No session today. Limits start counting when the bot opens the day."
+    : r.can_enter ? `<span class="ok">&#10003; New entries allowed by the daily limits and halts.</span>`
+    : `<span class="bad">&#10007; No new entries today: a limit is reached or a halt is open.</span>`;
+  const halts = s.halts || [];
+  $("#haltBanner").innerHTML = halts.length
+    ? `<div class="banner"><b class="bad">&#9888; Halted:</b> ${halts.map(h => `${esc(h.kind)}, ${esc(h.reason)}`).join("; ")}</div>` : "";
+  const b = o.book;
+  $("#positions").innerHTML = b.positions.map(p => `<tr class="click" data-cid="${p.candidate_id}"><td>${esc(p.ticker)}</td><td class="num">${p.qty ?? "-"}</td>
+    <td class="num">${money(p.entry)}</td><td class="num">${money(p.stop)}</td><td class="num">${money(p.target)}</td><td>${esc(p.order_status || "-")}</td></tr>`).join("") || empty(6, "No open positions.");
+  $("#orders").innerHTML = b.orders.map(x => `<tr><td>${esc(x.ticker)}</td><td>${esc(x.side)}</td><td class="num">${x.qty}</td>
+    <td class="num">${money(x.limit)}</td><td>${esc(x.status)}</td></tr>`).join("") || empty(5, "No working orders.");
+  if (!s.available || !s.session) {
+    const why = !s.available ? "The bot has not run yet." : "No session today.";
+    $("#cands").innerHTML = empty(3, why); $("#events").innerHTML = empty(3, why);
+  } else {
+    $("#cands").innerHTML = s.candidates.map(c => `<tr><td>${esc(c.ticker)}</td><td>${esc(c.state)}</td><td>${esc(c.skip_reason || "")}</td></tr>`).join("") || empty(3, "No candidates yet today.");
+    renderEvents();
+  }
+}
+function renderEvents() {
+  const s = DATA && DATA.status; if (!s || !s.session) return;
+  const q = $("#evFilter").value.trim().toLowerCase();
+  const rows = s.events.filter(e => !q || (e.event + " " + e.payload).toLowerCase().includes(q));
+  $("#events").innerHTML = rows.map(e => `<tr><td>${esc(e.time_utc.slice(11, 16))}</td><td>${esc(e.event)}</td><td>${esc(e.payload)}</td></tr>`).join("") || empty(3, "No events match.");
+}
+$("#evFilter").addEventListener("input", renderEvents);
+
+/* trades */
+function fillSelect(id, values) {
+  const sel = $(id), cur = sel.value;
+  sel.innerHTML = `<option value="">all</option>` + [...new Set(values)].sort().map(v => `<option>${esc(v)}</option>`).join("");
+  sel.value = cur;
+}
+function filteredTrades() {
+  const f = $("#fFrom").value, t = $("#fTo").value, out = $("#fOut").value, tk = $("#fTicker").value,
+        ex = $("#fExit").value, q = $("#fText").value.trim().toLowerCase();
+  return DATA.trades.filter(x => (!f || x.day >= f) && (!t || x.day <= t)
+    && (!out || (out === "win" ? x.pnl > 0 : x.pnl <= 0)) && (!tk || x.ticker === tk)
+    && (!ex || (x.exit_reason || "unknown") === ex) && (!q || JSON.stringify(x).toLowerCase().includes(q)));
+}
+function renderTrades() {
+  const rows = filteredTrades().sort((a, b) => (a[sortKey] > b[sortKey] ? 1 : a[sortKey] < b[sortKey] ? -1 : 0) * sortDir);
+  const n = rows.length, wins = rows.filter(r => r.pnl > 0).length, pnl = rows.reduce((s, r) => s + (r.pnl || 0), 0),
+        avgR = n ? rows.reduce((s, r) => s + (r.r || 0), 0) / n : 0;
+  $("#fTotals").innerHTML = `<span class="pill">${n} trades</span><span class="pill">win rate ${n ? pct(wins / n) : "-"}</span>
+    <span class="pill">P&amp;L ${signed(pnl)}</span><span class="pill">avg ${avgR.toFixed(2)} R</span>`;
+  $("#tradeRows").innerHTML = rows.map(x => `<tr class="click" data-cid="${x.candidate_id}">
+    <td>${utc16(x.closed_at)}</td><td>${esc(x.ticker)}</td><td class="num">${x.qty}</td>
+    <td class="num">${money(x.entry)}</td><td class="num">${money(x.exit)}</td>
+    <td class="num ${x.pnl >= 0 ? "ok" : "bad"}">${signed(x.pnl)}</td><td class="num">${x.r == null ? "-" : x.r.toFixed(2)}</td>
+    <td>${esc(x.exit_reason)}</td><td>${esc(x.mode)}</td></tr>`).join("")
+    || empty(9, DATA.trades.length ? "No trades match the filters." : "No closed trades yet.");
+  document.querySelectorAll("th.sort").forEach(th => {
+    th.textContent = th.textContent.replace(/ [▲▼]$/, "") + (th.dataset.k === sortKey ? (sortDir > 0 ? " ▲" : " ▼") : "");
+  });
+}
+document.querySelectorAll("th.sort").forEach(th => th.addEventListener("click", () => {
+  sortDir = sortKey === th.dataset.k ? -sortDir : -1; sortKey = th.dataset.k; renderTrades();
+}));
+["#fFrom", "#fTo", "#fOut", "#fTicker", "#fExit"].forEach(id => $(id).addEventListener("change", renderTrades));
+$("#fText").addEventListener("input", renderTrades);
+$("#fClear").addEventListener("click", () => { ["#fFrom", "#fTo", "#fOut", "#fTicker", "#fExit", "#fText"].forEach(id => $(id).value = ""); renderTrades(); });
+
+/* trade story */
+document.addEventListener("click", async (ev) => {
+  const tr = ev.target.closest("tr.click"); if (!tr) return;
+  let s; try { s = await getJSON("/api/bot/trade?id=" + encodeURIComponent(tr.dataset.cid)); } catch (e) { return; }
+  if (!s || s.error) return;
+  $("#storyTitle").textContent = `${s.ticker} on ${s.day} (${s.mode})`;
+  const steps = [`<div class="step"><b>Opening range</b><div class="meta">high ${money(s.range_high)}, low ${money(s.range_low)}</div></div>`];
+  s.signals.forEach(g => steps.push(`<div class="step"><b>Signal ${esc(g.time_utc.slice(11, 16))} UTC</b> at ${money(g.price)}, volume ${g.volume_ratio ?? "-"}x, result ${esc(g.result)}
+     ${g.risk_checks.length ? `<table style="margin-top:6px"><tbody>${g.risk_checks.map(k => `<tr><td>${esc(k.rule)}</td><td class="${k.result === "PASS" ? "ok" : "bad"}">${k.result === "PASS" ? "&#10003;" : "&#10007;"} ${esc(k.result)}</td><td class="meta">${esc(k.reason || "")}</td></tr>`).join("")}</tbody></table>` : ""}</div>`));
+  s.orders.forEach(o => steps.push(`<div class="step"><b>Order: ${esc(o.side)} ${o.qty}</b> limit ${money(o.limit)}, stop ${money(o.stop)}, target ${money(o.target)}, status ${esc(o.status)}
+     <div class="meta">sent ${utc16(o.submitted_at)} UTC</div>${o.fills.map(f => `<div class="meta">fill ${f.qty} at ${money(f.price)} (${utc16(f.time_utc)} UTC)</div>`).join("")}</div>`));
+  s.trades.forEach(t => steps.push(`<div class="step"><b>Closed: ${esc(t.exit_reason)}</b> ${t.qty} sh, ${money(t.entry)} to ${money(t.exit)},
+     <span class="${t.pnl >= 0 ? "ok" : "bad"}">${signed(t.pnl)}</span>, ${t.r == null ? "-" : t.r.toFixed(2)} R<div class="meta">${utc16(t.closed_at)} UTC</div></div>`));
+  if (s.skip_reason) steps.push(`<div class="step"><b>Note</b> ${esc(s.skip_reason)}</div>`);
+  $("#storyBody").innerHTML = `<div class="meta">Final state: ${esc(s.state)}</div><div class="timeline">${steps.join("")}</div>`;
+  $("#story").showModal();
+});
+$("#storyClose").addEventListener("click", () => $("#story").close());
+
+/* charts: inline SVG, one series each, crosshair or per-bar tooltips, table view for each */
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function frame(el, h) { return {w: Math.max(260, el.clientWidth), h, l: 62, r: 14, t: 10, b: 26}; }
+function niceTicks(lo, hi, n) {
+  if (lo === hi) { lo -= Math.abs(lo) * 0.01 || 1; hi += Math.abs(hi) * 0.01 || 1; }
+  const raw = (hi - lo) / n, step = Math.pow(10, Math.floor(Math.log10(raw))), e = raw / step;
+  const s = step * (e >= 7.5 ? 10 : e >= 3.5 ? 5 : e >= 1.5 ? 2 : 1);
+  const out = []; for (let v = Math.floor(lo / s) * s; v < hi + s - 1e-9; v += s) out.push(+v.toFixed(10));
+  return out;
+}
+function attachTip(el, svg, pts, fmt) {
+  let tip = el.querySelector(".tip"); if (!tip) { tip = document.createElement("div"); tip.className = "tip"; el.appendChild(tip); }
+  const cross = svg.querySelector(".cross");
+  svg.addEventListener("mousemove", (ev) => {
+    const box = svg.getBoundingClientRect(), x = ev.clientX - box.left;
+    let best = null; pts.forEach(p => { if (!best || Math.abs(p.x - x) < Math.abs(best.x - x)) best = p; });
+    if (!best) return;
+    tip.innerHTML = fmt(best.d); tip.style.display = "block";
+    tip.style.left = Math.max(0, Math.min(box.width - tip.offsetWidth - 4, best.x + 12)) + "px"; tip.style.top = "4px";
+    if (cross) { cross.setAttribute("x1", best.x); cross.setAttribute("x2", best.x); cross.style.display = ""; }
+  });
+  svg.addEventListener("mouseleave", () => { tip.style.display = "none"; if (cross) cross.style.display = "none"; });
+}
+function lineChart(el, data, key, o) {
+  el.innerHTML = "";
+  if (!data.length) { el.innerHTML = `<div class="empty">No closed trades yet.</div>`; return; }
+  const F = frame(el, o.h || 220), ys = data.map(d => d[key]);
+  if (o.base !== undefined) ys.push(o.base);
+  const ticks = niceTicks(Math.min(...ys), Math.max(...ys), 4), lo = ticks[0], hi = ticks[ticks.length - 1];
+  const X = i => F.l + (data.length === 1 ? (F.w - F.l - F.r) / 2 : i * (F.w - F.l - F.r) / (data.length - 1));
+  const Y = v => F.t + (hi - v) / (hi - lo || 1) * (F.h - F.t - F.b);
+  const pts = data.map((d, i) => ({x: X(i), y: Y(d[key]), d}));
+  const path = pts.map((p, i) => (i ? "L" : "M") + p.x.toFixed(1) + "," + p.y.toFixed(1)).join("");
+  const grid = ticks.map(t => `<line x1="${F.l}" x2="${F.w - F.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="${css("--grid")}"/>
+    <text x="${F.l - 6}" y="${Y(t) + 4}" text-anchor="end">${o.yFmt(t)}</text>`).join("");
+  const base = o.base !== undefined ? `<line x1="${F.l}" x2="${F.w - F.r}" y1="${Y(o.base)}" y2="${Y(o.base)}" stroke="${css("--muted")}" stroke-dasharray="3 3"/>
+    <text x="${F.w - F.r}" y="${Y(o.base) - 4}" text-anchor="end">${esc(o.baseLabel || "")}</text>` : "";
+  const area = o.fillTo !== undefined && pts.length > 1 ? `<path d="${path}L${pts[pts.length - 1].x},${Y(o.fillTo)}L${pts[0].x},${Y(o.fillTo)}Z" fill="${o.color}" opacity=".12"/>` : "";
+  const xl = [...new Set([0, data.length - 1])].map(i =>
+    `<text x="${X(i)}" y="${F.h - 6}" text-anchor="${data.length === 1 ? "middle" : i === 0 ? "start" : "end"}">${esc(o.xFmt(data[i]))}</text>`).join("");
+  const dots = data.length <= 60 ? pts.map(p => `<circle cx="${p.x}" cy="${p.y}" r="4" fill="${o.color}" stroke="${css("--card")}" stroke-width="2"/>`).join("") : "";
+  el.insertAdjacentHTML("beforeend", `<svg width="${F.w}" height="${F.h}" role="img" aria-label="${esc(o.label)}">${grid}${base}${area}
+    <path d="${path}" fill="none" stroke="${o.color}" stroke-width="2" stroke-linejoin="round"/>
+    <line class="cross" y1="${F.t}" y2="${F.h - F.b}" stroke="${css("--muted")}" style="display:none"/>${dots}${xl}</svg>`);
+  attachTip(el, el.querySelector("svg"), pts, o.tip);
+}
+function barChart(el, data, key, o) {
+  el.innerHTML = "";
+  if (!data.length) { el.innerHTML = `<div class="empty">No closed trades yet.</div>`; return; }
+  const F = frame(el, o.h || 220), ys = data.map(d => d[key]);
+  const ticks = niceTicks(Math.min(0, ...ys), Math.max(0, ...ys), 4), lo = ticks[0], hi = ticks[ticks.length - 1];
+  const Y = v => F.t + (hi - v) / (hi - lo || 1) * (F.h - F.t - F.b);
+  const slot = (F.w - F.l - F.r) / data.length, bw = Math.max(2, Math.min(36, slot - 2));
+  const grid = ticks.map(t => `<line x1="${F.l}" x2="${F.w - F.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="${css(t === 0 ? "--muted" : "--grid")}"/>
+    <text x="${F.l - 6}" y="${Y(t) + 4}" text-anchor="end">${o.yFmt(t)}</text>`).join("");
+  const pts = [];
+  const bars = data.map((d, i) => {
+    const x = F.l + i * slot + (slot - bw) / 2, v = d[key], y0 = Y(0), y1 = Y(v);
+    pts.push({x: x + bw / 2, d});
+    if (v === 0) return "";
+    const top = Math.min(y0, y1), h = Math.abs(y1 - y0), r = Math.min(4, bw / 2, h);
+    const p = v > 0   // rounded at the data end, square on the baseline
+      ? `M${x},${y0}V${top + r}Q${x},${top} ${x + r},${top}H${x + bw - r}Q${x + bw},${top} ${x + bw},${top + r}V${y0}Z`
+      : `M${x},${y0}V${y1 - r}Q${x},${y1} ${x + r},${y1}H${x + bw - r}Q${x + bw},${y1} ${x + bw},${y1 - r}V${y0}Z`;
+    return `<path d="${p}" fill="${o.colorOf(d)}"/>`;
+  }).join("");
+  const every = o.allLabels ? 1 : Math.ceil(data.length / Math.max(1, Math.floor((F.w - F.l) / 80)));
+  const xl = data.map((d, i) => i % every ? "" : `<text x="${F.l + i * slot + slot / 2}" y="${F.h - 6}" text-anchor="middle">${esc(o.xFmt(d))}</text>`).join("");
+  el.insertAdjacentHTML("beforeend", `<svg width="${F.w}" height="${F.h}" role="img" aria-label="${esc(o.label)}">${grid}${bars}${xl}</svg>`);
+  attachTip(el, el.querySelector("svg"), pts, o.tip);
+}
+function smallTable(cols, rows) {
+  return `<table><thead><tr>${cols.map(c => `<th class="${c[2] || ""}">${esc(c[0])}</th>`).join("")}</tr></thead><tbody>${
+    rows.map(r => `<tr>${cols.map(c => `<td class="${c[2] || ""}">${c[1](r)}</td>`).join("")}</tr>`).join("") || empty(cols.length, "No data yet.")}</tbody></table>`;
+}
+function groupTable(list) {
+  return smallTable([["", r => esc(r.key)], ["Trades", r => r.trades, "num"], ["Win rate", r => pct(r.win_rate), "num"],
+    ["Avg R", r => r.avg_r.toFixed(2), "num"], ["P&L", r => `<span class="${r.pnl >= 0 ? "ok" : "bad"}">${signed(r.pnl)}</span>`, "num"]], list);
+}
+function renderCharts() {
+  const a = DATA.analytics, on = (v) => $("#v-" + v).classList.contains("on");
+  const eq = a.available ? a.equity : [], daily = a.available ? a.daily : [], rh = a.available ? a.r_hist : [];
+  const start = a.available ? a.summary.starting_equity : 0;
+  const eqOpts = {label: "Equity after each closed trade", color: css("--accent"), base: start, baseLabel: "start",
+    yFmt: v => "$" + Math.round(v).toLocaleString(), xFmt: d => d.t.slice(0, 10),
+    tip: d => `<b>${money(d.equity)}</b><br><span class="meta">${utc16(d.t)} UTC</span>`};
+  if (on("overview")) lineChart($("#eqMini"), eq, "equity", {...eqOpts, h: 170});
+  if (!on("analytics")) return;
+  lineChart($("#eqChart"), eq, "equity", eqOpts);
+  lineChart($("#ddChart"), eq.map(d => ({...d, dd: -d.drawdown_pct})), "dd", {label: "Drawdown from peak in percent", color: css("--bad"),
+    fillTo: 0, yFmt: v => v.toFixed(1) + "%", xFmt: d => d.t.slice(0, 10),
+    tip: d => `<b>${d.drawdown_pct.toFixed(2)}%</b> below peak<br><span class="meta">${utc16(d.t)} UTC</span>`});
+  barChart($("#dailyChart"), daily, "pnl", {label: "Profit or loss per trading day", colorOf: d => css(d.pnl >= 0 ? "--good" : "--bad"),
+    yFmt: v => "$" + Math.round(v).toLocaleString(), xFmt: d => d.day.slice(5),
+    tip: d => `<b>${signed(d.pnl)}</b> ${d.pnl >= 0 ? "gain" : "loss"}<br><span class="meta">${esc(d.day)}</span>`});
+  barChart($("#rChart"), rh, "count", {label: "Number of trades in each R band", colorOf: () => css("--bar"), h: 200,
+    allLabels: true, yFmt: v => Math.round(v), xFmt: d => ({"< -1.5R": "< -1.5", "-1.5 to -0.5R": "-1", "-0.5 to 0.5R": "0",
+      "0.5 to 1.5R": "+1", "1.5 to 2.5R": "+2", "> 2.5R": "> 2.5"})[d.label] || d.label,
+    tip: d => `<b>${d.count}</b> trades<br><span class="meta">${esc(d.label)}</span>`});
+  $("#eqTable").innerHTML = smallTable([["Closed (UTC)", r => utc16(r.t)], ["Equity", r => money(r.equity), "num"]], eq);
+  $("#ddTable").innerHTML = smallTable([["Closed (UTC)", r => utc16(r.t)], ["Drawdown", r => r.drawdown_pct.toFixed(2) + "%", "num"]], eq);
+  $("#dailyTable").innerHTML = smallTable([["Day", r => esc(r.day)], ["P&L", r => signed(r.pnl), "num"]], daily);
+  $("#rTable").innerHTML = smallTable([["R band", r => esc(r.label)], ["Trades", r => r.count, "num"]], rh);
+}
+document.querySelectorAll(".toggle").forEach(b => b.addEventListener("click", () => {
+  const t = $("#" + b.dataset.table + "Table"); t.hidden = !t.hidden;
+  t.previousElementSibling.hidden = !t.hidden; b.textContent = t.hidden ? "Table" : "Chart";
+}));
+function renderAnalytics() {
+  const a = DATA.analytics;
+  if (!a.available) { $("#aTiles").innerHTML = tile("Analytics", "-", "The bot has not run yet."); return; }
+  const s = a.summary;
+  $("#aTiles").innerHTML = [
+    tile("Equity now", money(s.equity_now), "started at " + money(s.starting_equity)),
+    tile("Trades", s.trades, `${s.wins} wins over ${s.days_traded} days`),
+    tile("Avg win / avg loss", `${s.avg_win_r.toFixed(2)} / ${s.avg_loss_r.toFixed(2)}`, "in R"),
+    tile("Expectancy", money(s.expectancy_usd), "per trade, after costs"),
+    tile("Best day", signed(s.best_day), "worst " + signed(s.worst_day)),
+    tile("Longest losing streak", s.longest_losing_streak, "trades in a row")
+  ].join("");
+  $("#byExit").innerHTML = groupTable(a.by_exit); $("#byTicker").innerHTML = groupTable(a.by_ticker);
+  $("#byWeekday").innerHTML = groupTable(a.by_weekday); $("#byHour").innerHTML = groupTable(a.by_hour);
+}
+
+/* days, halts, system */
+function renderSessions(x) {
+  $("#sessRows").innerHTML = x.sessions.map(s => `<tr><td>${esc(s.day)}</td><td>${esc(s.mode)}</td><td>${esc(s.status)}</td>
+    <td class="num">${s.candidates}</td><td class="num">${s.trades}</td><td class="num ${s.pnl >= 0 ? "ok" : "bad"}">${signed(s.pnl)}</td></tr>`).join("") || empty(6, "No trading days yet.");
+  $("#haltRows").innerHTML = x.halts.map(h => `<tr><td>${esc(h.day)}</td><td><span class="pill ${h.kind === "manual" ? "bad" : "warn"}">${esc(h.kind)}</span></td>
+    <td>${esc(h.reason)}</td><td>${utc16(h.set_at)}</td>
+    <td>${h.cleared_at ? utc16(h.cleared_at) : `<span class="bad">open</span>`}</td><td>${esc(h.cleared_by || "")}</td></tr>`).join("") || empty(6, "No halts recorded.");
+}
+function renderSystem(o) {
+  const h = o.health;
+  $("#health").innerHTML = h.ok ? `<span class="ok">&#10003; OK</span>`
+    : `<span class="bad">&#9888; Needs attention</span><ul>${h.problems.map(p => `<li>${esc(p)}</li>`).join("")}</ul>`;
+  const hb = o.heartbeat;
+  $("#heartbeat").innerHTML = kv([["Heartbeat", hb.seen ? `${hb.minutes_old} min ago` : "none yet"],
+    ["Database", esc(h.facts.database || "-")], ["Schema version", esc(h.facts.schema_version ?? "-")],
+    ["Market now (NY)", esc(h.facts.now_new_york || "-")], ["Next open (NY)", esc(o.clock.next_open_new_york || "market open now")]]);
+  const c = o.config;
+  const rows = Object.entries(c.settings).map(([k, v]) => [k, esc(Array.isArray(v) ? (v.join(", ") || "none") : v)]);
+  if (c.problems.length) rows.unshift(["Config", `<span class="bad">${esc(c.problems.join("; "))}</span>`]);
+  $("#config").innerHTML = kv(rows);
+  $("#keys").innerHTML = kv(Object.entries(c.keys_set).map(([k, v]) => [k, v ? `<span class="ok">&#10003; set</span>` : `<span class="bad">&#10007; not set</span>`]));
+  $("#backups").innerHTML = o.backups.map(b => `<tr><td>${esc(b.name)}</td><td class="num">${(b.bytes / 1024).toFixed(1)} KB</td><td>${b.has_checksum ? "&#10003; yes" : `<span class="bad">missing</span>`}</td></tr>`).join("")
+    || empty(3, "No backups yet. The bot backs up at 16:10 New York.");
+}
+
+
+/* ---------- live market ---------- */
+let LIVE = null;
+async function loadLive() {
+  try { LIVE = await getJSON("/api/bot/live"); } catch (e) { return; }
+  $("#liveMeta").textContent = `${LIVE.items.length} symbols: watchlist plus open positions. Fetched ${LIVE.now.slice(11, 19)} UTC.`;
+  renderLive();
+}
+function renderLive() {
+  if (!LIVE) return;
+  $("#liveCards").innerHTML = LIVE.items.map((it, i) => {
+    const chg = it.change_pct, rg = it.range, pos = it.position, cand = it.candidate;
+    const fresh = it.data_age_s == null ? "" : it.data_age_s <= 120 ? `<span class="ok">data ${it.data_age_s}s old</span>` : `<span class="warn">&#9888; data ${Math.round(it.data_age_s / 60)} min old</span>`;
+    return `<section class="card">
+      <div class="live-head"><span class="sym">${esc(it.symbol)}</span>
+        <span class="px">${it.last != null ? money(it.last) : "-"}</span>
+        ${chg != null ? `<span class="${chg >= 0 ? "ok" : "bad"}">${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%</span>` : ""}
+        <span class="meta">${fresh}${it.missing_bars ? `, ${it.missing_bars} missing bars` : ""}${it.showing_today === false ? ", last session (no bars today yet)" : ""}</span></div>
+      ${it.error ? `<div class="bad">${esc(it.error)}</div>` : ""}
+      <div class="meta">${cand ? `Bot state: <b>${esc(cand.state)}</b>${cand.skip_reason ? " (" + esc(cand.skip_reason) + ")" : ""}` : "Not a candidate today"}
+        ${rg ? ` &middot; range ${money(rg.low)} to ${money(rg.high)} (${rg.width_pct.toFixed(2)}%), price <b>${esc(rg.last_vs_range)}</b>, last-bar volume ${rg.volume_ratio ?? "-"}x range average` : it.range_note ? " &middot; " + esc(it.range_note) : ""}</div>
+      ${pos ? `<div class="row" style="margin:8px 0 0">
+        <span class="pill">${pos.qty} sh @ ${money(pos.entry)}</span>
+        <span class="pill ${pos.unrealized >= 0 ? "ok" : "bad"}">open P&amp;L ${signed(pos.unrealized)}</span>
+        <span class="pill">${pos.r_now ?? "-"} R now</span>
+        <span class="pill">stop ${money(pos.stop)} (${pos.to_stop_pct}% away)</span>
+        <span class="pill">target ${money(pos.target)} (${pos.to_target_pct}% away)</span></div>` : ""}
+      <div class="legend">
+        <span><i class="band" style="background:${css("--accent")}"></i>opening range</span>
+        ${pos ? `<span><i style="border-color:${css("--ink")}"></i>entry</span><span><i style="border-color:${css("--bad")};border-top-style:dashed"></i>stop</span><span><i style="border-color:${css("--good")};border-top-style:dashed"></i>target</span>` : ""}
+      </div>
+      <div class="chart" id="cc${i}"></div></section>`;
+  }).join("") || `<div class="empty">No symbols to show. Add tickers to "watchlist" in bot/config.json.</div>`;
+  LIVE.items.forEach((it, i) => candleChart($("#cc" + i), it));
+}
+function candleChart(el, it) {
+  const bars = it.bars; if (!bars.length) { el.innerHTML = `<div class="empty">No bars.</div>`; return; }
+  const F = {w: Math.max(300, el.clientWidth), h: 260, l: 58, r: 54, t: 8, b: 22}, volH = 46, priceB = F.h - F.b - volH - 6;
+  const lv = [];
+  if (it.range) lv.push(it.range.high, it.range.low);
+  if (it.position) lv.push(it.position.entry, it.position.stop, it.position.target);
+  const lows = bars.map(b => b.l).concat(lv.filter(v => v != null)), highs = bars.map(b => b.h).concat(lv.filter(v => v != null));
+  const ticks = niceTicks(Math.min(...lows), Math.max(...highs), 4), lo = ticks[0], hi = ticks[ticks.length - 1];
+  const Y = v => F.t + (hi - v) / (hi - lo || 1) * (priceB - F.t);
+  const slot = (F.w - F.l - F.r) / bars.length, bw = Math.max(1.5, Math.min(9, slot - 2));
+  const X = i => F.l + i * slot + slot / 2, vmax = Math.max(...bars.map(b => b.v)) || 1;
+  const up = css("--good"), dn = css("--bad"), card = css("--card");
+  const step = ticks.length > 1 ? ticks[1] - ticks[0] : 1, dec = step >= 1 ? 0 : step >= 0.1 ? 1 : 2;
+  let g = ticks.map(t => `<line x1="${F.l}" x2="${F.w - F.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="${css("--grid")}"/><text x="${F.l - 6}" y="${Y(t) + 4}" text-anchor="end">${t.toFixed(dec)}</text>`).join("");
+  if (it.range) g += `<rect x="${F.l}" width="${F.w - F.l - F.r}" y="${Y(it.range.high)}" height="${Math.max(1, Y(it.range.low) - Y(it.range.high))}" fill="${css("--accent")}" opacity=".12"/>`;
+  const level = (v, color, label, dash) => v == null ? "" : `<line x1="${F.l}" x2="${F.w - F.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${color}" stroke-width="1.5" ${dash ? 'stroke-dasharray="5 4"' : ""}/>
+    <text x="${F.w - F.r + 4}" y="${Y(v) + 4}" style="fill:${color}">${label}</text>`;
+  if (it.position) g += level(it.position.target, up, "target", true) + level(it.position.stop, dn, "stop", true) + level(it.position.entry, css("--ink"), "entry", false);
+  const candles = bars.map((b, i) => {
+    const c = b.c >= b.o ? up : dn, top = Y(Math.max(b.o, b.c)), h = Math.max(1, Math.abs(Y(b.o) - Y(b.c)));
+    const vh = b.v / vmax * volH;
+    return `<line x1="${X(i)}" x2="${X(i)}" y1="${Y(b.h)}" y2="${Y(b.l)}" stroke="${c}"/>
+      <rect x="${X(i) - bw / 2}" y="${top}" width="${bw}" height="${h}" fill="${c}" rx="1"/>
+      <rect x="${X(i) - bw / 2}" y="${F.h - F.b - vh}" width="${bw}" height="${vh}" fill="${c}" opacity=".35"/>`;
+  }).join("");
+  const nyTime = t => new Date(t).toLocaleTimeString("en-US", {timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hour12: false});
+  const every = Math.ceil(bars.length / Math.max(1, Math.floor((F.w - F.l - F.r) / 60)));
+  const xl = bars.map((b, i) => i % every ? "" : `<text x="${X(i)}" y="${F.h - 6}" text-anchor="middle">${nyTime(b.t)}</text>`).join("");
+  el.innerHTML = `<svg width="${F.w}" height="${F.h}" role="img" aria-label="${esc(it.symbol)} 5-minute candles today">${g}${candles}
+    <line x1="${F.l}" x2="${F.w - F.r}" y1="${F.h - F.b}" y2="${F.h - F.b}" stroke="${css("--line")}"/>
+    <line class="cross" y1="${F.t}" y2="${F.h - F.b}" stroke="${css("--muted")}" style="display:none"/>${xl}</svg>`;
+  attachTip(el, el.querySelector("svg"), bars.map((b, i) => ({x: X(i), d: b})), b =>
+    `<b>${nyTime(b.t)} New York</b><br>O ${b.o.toFixed(2)} &nbsp;H ${b.h.toFixed(2)}<br>L ${b.l.toFixed(2)} &nbsp;C <b>${b.c.toFixed(2)}</b><br><span class="meta">vol ${b.v.toLocaleString()}</span>`);
+}
+
+/* ---------- crypto and gold signals ---------- */
+const utcT = (t) => t ? new Date(t * 1000).toISOString().slice(0, 16).replace("T", " ") + " UTC" : "-";
+const px = (x) => x == null ? "-" : (Math.abs(x) >= 100 ? x.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) : (+x).toFixed(4));
+const rr = (x) => x == null ? "-" : `<span class="${x > 0 ? "ok" : x < 0 ? "bad" : ""}">${x > 0 ? "+" : ""}${(+x).toFixed(2)}R</span>`;
+async function loadMarkets() {
+  let d; try { d = await getJSON("/api/bot/signals"); } catch (e) { return; }
+  if (!d.available) {
+    $("#mkStale").hidden = false; $("#mkStale").textContent = d.message;
+    ["#mkTiles", "#mkCards", "#mkCompare", "#mkGate", "#mkRule", "#mkJournal"].forEach(id => $(id).innerHTML = "");
+    return;
+  }
+  $("#mkStale").hidden = !d.stale;
+  $("#mkStale").innerHTML = `&#9888; The signal job last ran ${d.last_run ? utcT(d.last_run) : "never"}. Start it with <code>python3 -m bot signals --loop</code> (it checks at 3 minutes past each hour, ${d.interval === "1d" ? "daily" : "hourly"} bars).`;
+  const f = d.forward, open = d.markets.filter(m => m.open), rule = d.rule || {};
+  const unit = d.interval === "1d" ? "day" : "hour", word = d.interval === "1d" ? "daily" : "hourly";
+  $("#mkTiles").innerHTML = [
+    tile("Signals recorded", d.count, `last check ${utcT(d.last_run)}`),
+    tile("Open now", open.length, open.map(m => m.symbol).join(", ") || "none"),
+    tile("Closed", f.closed || 0, f.closed ? `win ${pct(f.win_rate)}` : "none yet"),
+    tile("Forward avg", f.closed ? (f.avg_r > 0 ? "+" : "") + f.avg_r.toFixed(2) + "R" : "-", f.closed ? `total ${f.total_r > 0 ? "+" : ""}${f.total_r}R` : "after costs", f.closed ? (f.avg_r > 0 ? "ok" : "bad") : ""),
+    tile("Gate to paper", d.gate.passed ? "PASSED" : "not yet", `${d.gate.checks.filter(c => c.ok).length} of ${d.gate.checks.length} checks`, d.gate.passed ? "ok" : "")
+  ].join("");
+  $("#mkCards").innerHTML = d.markets.map(m => {
+    const L = m.latest || {}, bt = m.backtest || {}, o = m.open;
+    const dist = L.breakout_high && L.close ? ((L.breakout_high / L.close - 1) * 100).toFixed(2) + "%" : "-";
+    const sig = L.signal ? `<p><b class="ok">${esc(L.signal.toUpperCase())} signal on the last close</b><br>ref ${px(L.entry_ref)}, stop ${px(L.stop)}, target ${px(L.target)}${L.units ? `, ${(+L.units).toPrecision(4)} units for your risk` : ""}</p>` : "";
+    const chan = o && o.channel != null ? `, out after a ${word} close under ${px(o.channel)}` : "";
+    const nextOpen = o && o.exit_next_open ? ` <b class="warn">Exit at the next open (closed under the channel).</b>` : "";
+    const op = o ? `<p><b>${esc(o.side.toUpperCase())} ${esc(o.status)}</b> since ${utcT(o.signal_close_t)}: ${o.status === "open" ? `in ${px(o.entry)}, stop ${px(o.stop)}, target ${px(o.target)}${chan}, now ${rr(o.r_now)}${nextOpen}` : `planned stop ${px(o.plan_stop)}, target ${px(o.plan_target)}`}</p>` : "";
+    const btLine = bt.trades ? `Backtest: ${bt.trades} trades, ${pct(bt.win_rate)} wins, <b class="${bt.avg_r > 0 ? "ok" : "bad"}">${bt.avg_r > 0 ? "+" : ""}${bt.avg_r.toFixed(2)}R</b> a trade after costs (costs ${bt.avg_cost_r.toFixed(2)}R)` : "Backtest: not run yet";
+    return `<section class="card"><h2>${esc(m.name)} <span class="meta">${esc(m.symbol)} · ${esc(m.market)}</span></h2>
+      ${m.error ? `<p class="bad">&#9888; ${esc(m.error)}</p>` : ""}
+      <table class="kv wrap">${kv([[`Last ${word} close`, `${px(L.close)} <span class="meta">${L.close_t ? utcT(L.close_t) : L.bar_t ? utcT(L.bar_t + 3600) : "-"}</span>`],
+        [`Trend (${rule.trend_ema || 200}-${unit} average)`, L.trend ? `<span class="${L.trend === "up" ? "ok" : "bad"}">${esc(L.trend)}</span> vs ${px(L.trend_ema)}` : "-"],
+        [`Breakout level (${rule.lookback || 20}-${unit} high)`, `${px(L.breakout_high)} <span class="meta">${dist} away</span>`],
+        [`ATR (${rule.atr_n || 14} ${unit}s)`, px(L.atr)]])}</table>
+      ${sig}${op}<p class="note">${btLine}${bt.trades && bt.avg_r <= 0 ? ". <b class=\"bad\">This rule lost money here after costs: watch, do not trade it.</b>" : ""}</p></section>`;
+  }).join("");
+  $("#mkCompare").innerHTML = smallTable([["Market", m => esc(m.symbol)],
+    ["Backtest trades", m => m.backtest && m.backtest.trades || 0, "num"], ["Backtest win", m => m.backtest && m.backtest.trades ? pct(m.backtest.win_rate) : "-", "num"],
+    ["Backtest avg", m => m.backtest && m.backtest.trades ? rr(m.backtest.avg_r) : "-", "num"],
+    ["Forward closed", m => m.forward.closed, "num"], ["Forward win", m => m.forward.closed ? pct(m.forward.win_rate) : "-", "num"],
+    ["Forward avg", m => m.forward.closed ? rr(m.forward.avg_r) : "-", "num"], ["Forward total", m => m.forward.closed ? rr(m.forward.total_r) : "-", "num"],
+    ["Losing streak", m => m.forward.closed ? m.forward.longest_losing_streak : "-", "num"],
+    ["", m => m.forward.closed < 30 ? `<span class="meta">too few to judge</span>` : ""]], d.markets) +
+    (d.normal_range ? `<p class="note">${d.normal_range.n} trades of this rule usually add up to ${rr(d.normal_range.p50)} (backtest median); the worst 5% of stretches were ${rr(d.normal_range.p5)} or less. Forward total so far: ${rr(d.forward.total_r)}.</p>` : "") +
+    (d.drift ? `<p class="note">Drift check, journal vs backtest: ${Object.entries(d.drift.counts).map(([k, v]) => `${esc(k)} ${v}`).join(", ")}.</p>` : "");
+  const showVal = (v) => Array.isArray(v) ? v.map(x => x == null ? "-" : x).join(" / ")
+    : (v && typeof v === "object") ? Object.entries(v).map(([k, x]) => `${k} ${x}`).join(", ") : v;
+  $("#mkGate").innerHTML = `<p><b class="${d.gate.passed ? "ok" : ""}">${d.gate.passed ? "&#10003; Passed" : "Not passed yet"}</b></p>` +
+    d.gate.checks.map(c => `<div>${c.ok ? '<span class="ok">&#10003;</span>' : '<span class="meta">&#9675;</span>'} ${esc(c.check)} <span class="meta">(${esc(showVal(c.value))})</span></div>`).join("") +
+    `<p class="note">${esc(d.gate.note)}</p>`;
+  const r = rule;
+  $("#mkRule").innerHTML = `<table class="kv wrap">${kv([["Bars", esc(word)], ["Buy when", `a ${word} close is above the highest high of the last ${r.lookback} ${unit}s, and above the ${r.trend_ema}-${unit} average`],
+    ["Stop", `${r.stop_atr} x ATR(${r.atr_n}) under the entry`], ["Target", r.target_r ? `${r.target_r}R` : "none (the channel or the stop ends the trade)"],
+    ["Channel exit", r.exit_low ? `at the next open after a ${word} close under the ${r.exit_low}-${unit} low` : "off"],
+    ["Time exit", r.max_hold ? `after ${r.max_hold} ${unit}s` : "none"],
+    ["Short signals", r.allow_short ? "on" : "off (spot crypto cannot short)"], ["Entry", "the next bar's open; stop first if a bar touches both"]])}</table>
+    <p class="note">Change it in bot/signals.json. Signals only: nothing is sent to a broker.</p>`;
+  $("#mkCount").textContent = `${d.count} signal(s), newest first`;
+  $("#mkJournal").innerHTML = smallTable([["Signal (bar close)", x => utcT(x.signal_close_t) + (x.late ? ' <span class="warn" title="found late">late</span>' : "")],
+    ["Market", x => esc(x.symbol)], ["Side", x => esc(x.side)], ["Entry", x => px(x.entry), "num"], ["Stop", x => px(x.stop ?? x.plan_stop), "num"],
+    ["Target", x => px(x.target ?? x.plan_target), "num"], ["Status", x => `<span class="pill ${x.status === "target" ? "ok" : x.status === "stop" ? "bad" : ""}">${esc(x.status)}</span>`],
+    ["Exit", x => px(x.exit), "num"], [d.interval === "1d" ? "Days" : "Hours", x => x.bars ?? "-", "num"], ["Result", x => x.r_net != null ? rr(x.r_net) : x.r_now != null ? rr(x.r_now) + ' <span class="meta">open</span>' : "-", "num"]], d.signals);
+}
+const PRESETS = {crypto: {fee: 0.25, slip: 0.05, stop: 2},
+                 gold: {fee: 0.01, slip: 0.02, stop: 0.6},
+                 // the daily rule from 2021 to 2026: 42% wins, winners about 3.5R, about 18 trades a year on 4 markets,
+                 // stops about 8% away on daily bars, every calendar day counts (crypto trades all week)
+                 daily: {win: 42, rr: 3.5, trades: 0.048, days: 365, fee: 0.25, slip: 0.05, stop: 8, risk: 1}};
+async function runRatios(ev) {
+  if (ev) ev.preventDefault();
+  const q = new URLSearchParams(new FormData($("#ratioForm"))).toString();
+  let r;
+  try { const res = await fetch("/api/bot/ratios?" + q, {cache: "no-store"}); r = await res.json(); if (!res.ok) throw new Error(r.error); }
+  catch (e) { $("#ratioOut").innerHTML = `<p class="bad">${esc(e.message)}</p>`; return; }
+  const i = r.inputs, t = r.target, mc = r.monte_carlo;
+  $("#ratioOut").innerHTML = `<div class="tiles" style="padding:0 0 10px">${[
+      tile("Break-even reward:risk", r.breakeven_rr_after_costs.toFixed(2) + ":1", `${r.breakeven_rr.toFixed(2)}:1 before costs`),
+      tile("Costs", r.cost_r.toFixed(2) + "R", "a trade, both sides"),
+      tile("Expectancy", (r.expectancy_r_after_costs > 0 ? "+" : "") + r.expectancy_r_after_costs.toFixed(3) + "R", "a trade after costs", r.expectancy_r_after_costs > 0 ? "ok" : "bad"),
+      i.trades_per_day < 1 ? tile("Trades", `1 in ${Math.round(1 / i.trades_per_day)} days`, `${pct(r.day.chance_losing_day)} of them lose`)
+                           : tile("Losing days", pct(r.day.chance_losing_day), `${i.trades_per_day} trade(s) a day`),
+      tile("Risk a trade for the target", t.risk_per_trade_usd == null ? "never" : money(t.risk_per_trade_usd), t.risk_per_trade_usd == null ? "the edge is negative" : `account ${money(t.account_needed_usd)} at ${i.risk_pct}%`, t.risk_per_trade_usd == null ? "bad" : "")
+    ].join("")}</div>` +
+    `<div class="grid" style="padding:0">` +
+    `<div><h3>${i.trades_per_day < 1 ? "A day that has a trade" : "One day"}</h3>${smallTable([["Wins", o => o.wins], ["Share of days", o => pct(o.chance), "num"], ["Day result", o => rr(o.result_r), "num"]], r.day.outcomes)}</div>` +
+    `<div><h3>${mc ? `Monte Carlo: ${mc.runs.toLocaleString()} runs of ${mc.trades.toLocaleString()} trades` : "Monte Carlo"}</h3>${mc ? `<table class="kv">${kv([
+      ["Longest losing streak", `median ${mc.longest_losing_streak.p50}, 95th percentile ${mc.longest_losing_streak.p95}`],
+      ["Max drawdown", `median ${mc.max_drawdown_pct.p50}%, 95th percentile ${mc.max_drawdown_pct.p95}%`],
+      [`Chance of a ${mc.stop_dd_pct}% drawdown`, `<span class="${mc.chance_drawdown_over_stop > 0.2 ? "bad" : "ok"}">${pct(mc.chance_drawdown_over_stop)}</span>`],
+      ["Return, 5th to 95th percentile", `${mc.final_return_pct.p5}% to ${mc.final_return_pct.p95}%`],
+      ["Chance of ending down", `<span class="${mc.chance_losing_overall > 0.2 ? "bad" : "ok"}">${pct(mc.chance_losing_overall)}</span>`]])}</table>` : `<div class="empty">Not run.</div>`}</div>` +
+    `<div><h3>Expectancy after these costs (R a trade)</h3>${(() => {
+      const wins = [...new Set(r.grid.map(g => g.win_rate))], rrs = [...new Set(r.grid.map(g => g.rr))];
+      return `<table><thead><tr><th>RR / win %</th>${wins.map(w => `<th class="num">${Math.round(w * 100)}%</th>`).join("")}</tr></thead><tbody>${
+        rrs.map(x => `<tr><td>${x}:1</td>${wins.map(w => { const g = r.grid.find(z => z.rr === x && z.win_rate === w); return `<td class="num">${rr(g.expectancy_r)}</td>`; }).join("")}</tr>`).join("")}</tbody></table>`;
+    })()}</div></div>`;
+}
+$("#ratioForm").addEventListener("submit", runRatios);
+document.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => {
+  const v = PRESETS[b.dataset.preset]; Object.entries(v).forEach(([k, x]) => $("#ratioForm").elements[k].value = x); runRatios();
+}));
+
+/* ---------- research ---------- */
+async function loadResearch() {
+  let r; try { r = await getJSON("/api/bot/research"); } catch (e) { return; }
+  const cache = Object.entries(r.history || {});
+  const cacheTxt = cache.length ? "History cache: " + cache.map(([s, c]) => `${esc(s)} ${esc(c.first)} to ${esc(c.last)}`).join(", ") : "History cache: empty.";
+  const rep = r.report;
+  $("#resEmpty").hidden = !!rep; $("#resBody").hidden = !rep;
+  $("#resCache").innerHTML = cacheTxt;
+  renderDrift(r.drift || []);
+  if (!rep) return;
+  const sm = rep.summary, g = rep.gate, mc = rep.monte_carlo, d = rep.data;
+  $("#resTiles").innerHTML = [
+    tile("Trades", sm.trades, `${d.days} days, ${d.symbols.filter(s => s !== "SPY").length} tickers`),
+    tile("Win rate", pct(sm.win_rate), sm.breakeven_rr == null ? "" : `needs ${sm.breakeven_rr.toFixed(2)}:1 to break even`),
+    tile("Avg R", sm.avg_r.toFixed(3), `expectancy ${money(sm.expectancy_usd)}`),
+    tile("Total P&L", signed(sm.total_pnl_usd), "after costs"),
+    tile("Max drawdown", sm.max_drawdown_pct + "%", "in the real order"),
+    tile("Gate", g.passed ? "PASS" : "NOT PASSED", g.passed ? "70/30 split" : `${g.failures.length} check(s) fail`, g.passed ? "ok" : "bad")
+  ].join("");
+  $("#resData").innerHTML = `Data: ${esc(d.first_day)} to ${esc(d.last_day)}, feed ${esc(d.feeds.join(", "))}${d.volume_floor_applied ? "" : " (volume floor not applied: IEX volumes are partial)"}. Costs: ${d.costs.slippage_per_side_pct}% slippage each side, $${d.costs.commission_per_share_usd}/share commission. Made ${esc((rep.generated_at || "").slice(0, 16).replace("T", " "))} UTC.`;
+  const start = 0;
+  lineChart($("#resEq"), rep.equity_curve, "equity_usd", {label: "Backtest P&L after each trade", color: css("--accent"), base: start, baseLabel: "start",
+    yFmt: v => (v < 0 ? "-$" : "$") + Math.abs(Math.round(v)).toLocaleString(), xFmt: p => p.day, tip: p => `<b>${signed(p.equity_usd)}</b><br><span class="meta">${esc(p.day)}</span>`});
+  const half = (h, name) => `<tr><td>${name}</td><td class="num">${h.trades}</td><td class="num">${pct(h.win_rate)}</td><td class="num">${h.avg_r.toFixed(3)}</td><td class="num">${money(h.expectancy_usd)}</td><td class="num">${h.max_drawdown_pct}%</td></tr>`;
+  $("#resGate").innerHTML = `<p><b class="${g.passed ? "ok" : "bad"}">${g.passed ? "&#10003; PASS" : "&#10007; NOT PASSED"}</b>${g.split_day ? ` <span class="meta">out-of-sample from ${esc(g.split_day)}</span>` : ""}</p>
+    <table><thead><tr><th></th><th class="num">Trades</th><th class="num">Win</th><th class="num">Avg R</th><th class="num">Exp.</th><th class="num">DD</th></tr></thead><tbody>${half(g.in_sample, "In-sample")}${half(g.out_of_sample, "Out-of-sample")}</tbody></table>`
+    + (g.failures.length ? `<ul>${g.failures.map(f => `<li>${esc(f)}</li>`).join("")}</ul>` : "");
+  $("#resMc").innerHTML = !mc.available ? `<div class="empty">${esc(mc.reason)}</div>` : `<table>${kv([
+    ["Final P&L, 5th to 95th percentile", `${signed(mc.final_pnl_usd.p5)} to ${signed(mc.final_pnl_usd.p95)} (median ${signed(mc.final_pnl_usd.p50)})`],
+    ["Max drawdown, median / 95th", `${mc.max_drawdown_pct.p50}% / ${mc.max_drawdown_pct.p95}%`],
+    ["Chance of a " + mc.stop_dd_pct + "% drawdown", `<span class="${mc.chance_drawdown_over_stop > 0.2 ? "bad" : "ok"}">${pct(mc.chance_drawdown_over_stop)}</span>`],
+    ["Chance of losing overall", `<span class="${mc.chance_losing_overall > 0.2 ? "bad" : "ok"}">${pct(mc.chance_losing_overall)}</span>`],
+    ["Losing streak, median / 95th", `${mc.losing_streak.p50} / ${mc.losing_streak.p95} trades`]])}</table>`
+    + (g.passed && mc.chance_drawdown_over_stop > 0.2 ? `<p class="bad">&#9888; The gate passed, but in ${pct(mc.chance_drawdown_over_stop)} of random orders the drawdown reaches ${mc.stop_dd_pct}%. The edge is thin.</p>` : "");
+  const q = rep.periods.rows;
+  barChart($("#resQ"), q, "pnl_usd", {label: "Backtest P&L per quarter", colorOf: p => css(p.pnl_usd >= 0 ? "--good" : "--bad"), allLabels: true,
+    yFmt: v => (v < 0 ? "-$" : "$") + Math.abs(Math.round(v)).toLocaleString(), xFmt: p => p.period,
+    tip: p => `<b>${esc(p.period)}: ${signed(p.pnl_usd)}</b><br>${p.trades} trades, win ${pct(p.win_rate)}, avg ${p.avg_r.toFixed(2)}R`});
+  $("#resQNote").textContent = `${rep.periods.positive} of ${rep.periods.total} quarters made money.`;
+  const vname = {base: "Plan exits (3R target)", breakeven_1r: "Stop to breakeven at +1R", partial_1_5r: "Half out at +1.5R"};
+  $("#resVar").innerHTML = smallTable([["Variant", v => esc(vname[v.key] || v.key)], ["Trades", v => v.trades, "num"], ["Win", v => pct(v.win_rate), "num"],
+    ["Avg R", v => `<span class="${v.avg_r >= 0 ? "ok" : "bad"}">${v.avg_r.toFixed(3)}</span>`, "num"], ["Exp.", v => money(v.expectancy_usd), "num"], ["DD", v => v.max_drawdown_pct + "%", "num"]],
+    Object.entries(rep.variants).map(([k, v]) => ({key: k, ...v})));
+  const grp = (list) => smallTable([["", x => esc(x.key)], ["Trades", x => x.trades, "num"], ["Win", x => pct(x.win_rate), "num"], ["Avg R", x => x.avg_r.toFixed(2), "num"],
+    ["P&L", x => `<span class="${x.pnl_usd >= 0 ? "ok" : "bad"}">${signed(x.pnl_usd)}</span>`, "num"]], list);
+  $("#resTick").innerHTML = grp(rep.by_ticker); $("#resExit").innerHTML = "<h3>By exit</h3>" + grp(rep.by_exit);
+  const rb = rep.robustness;
+  if (!rb) { $("#resGrid").innerHTML = `<div class="empty">Not run. Add --grid to the research command.</div>`; }
+  else {
+    const vr = rb.values.min_volume_ratio, tb = rb.values.trigger_buffer_pct;
+    $("#resGrid").innerHTML = `<p><b>${esc(rb.verdict)}</b> <span class="meta">(${rb.positive} of ${rb.total} settings positive)</span></p>` +
+      rb.values.target_r.map(tr => `<h3>Target ${tr}R</h3><table><thead><tr><th>Buffer (rows) / volume (columns)</th>${vr.map(v => `<th class="num">${v}x</th>`).join("")}</tr></thead><tbody>${
+        tb.map(b => `<tr><td>${b}%</td>${vr.map(v => {
+          const c = rb.cells.find(x => x.target_r === tr && x.trigger_buffer_pct === b && x.min_volume_ratio === v);
+          if (!c) return "<td></td>";
+          const val = c.trades ? money(c.expectancy_usd) : "-";
+          const cls = !c.trades ? "meta" : c.expectancy_usd > 0 ? "ok" : "bad";
+          return `<td class="num ${cls}" title="${c.trades} trades, win ${pct(c.win_rate)}, DD ${c.max_drawdown_pct}%">${c.is_config ? "<b>" + val + "</b>" : val}</td>`;
+        }).join("")}</tr>`).join("")}</tbody></table>`).join("");
+  }
+  $("#resSkips").innerHTML = smallTable([["Reason (numbers shown as #)", x => esc(x[0])], ["Count", x => x[1], "num"]], Object.entries(rep.skips || {}));
+}
+function renderDrift(list) {
+  if (!list.length) { $("#driftBox").innerHTML = `<div class="empty">No drift check yet. The bot writes one after each trading day's close.</div>`; return; }
+  const tag = (s) => s === "match" ? `<span class="ok">&#10003; match</span>` : s === "explained" ? `<span class="meta">explained</span>` : s === "unexplained" ? `<span class="bad">&#9888; unexplained</span>` : esc(s);
+  $("#driftBox").innerHTML = list.map(d => `<h3>${esc(d.day)} <span class="meta">${d.unexplained} unexplained, ${d.explained} explained</span></h3>` +
+    smallTable([["Ticker", r => esc(r.ticker)], ["Result", r => tag(r.status)], ["Live", r => r.live_traded ? esc(r.live_exit || "open") : "-"],
+      ["Replay", r => r.replay_traded ? esc(r.replay_exit) : "-"], ["Entry vs replay", r => r.entry_diff_bps == null ? "-" : r.entry_diff_bps + " bps", "num"],
+      ["Detail", r => esc(r.detail)]], d.rows)).join("");
+}
+
+/* ---------- decisions, execution, gate, system ---------- */
+let ADMIN = null;
+async function loadAdmin() {
+  try { ADMIN = await getJSON("/api/bot/admin"); } catch (e) { return; }
+  const d = ADMIN.decisions, ex = ADMIN.execution, gt = ADMIN.gate, sy = ADMIN.system;
+  if (d.available) {
+    const top = d.funnel[0].n || 1;
+    $("#funnel").innerHTML = d.funnel.map(f => `<div class="lab"><span>${esc(f.step)}</span><span>${f.n} (${(f.n / top * 100).toFixed(0)}%)</span></div>
+      <div class="bar" style="width:${Math.max(0.5, f.n / top * 100)}%" title="${f.n}"></div>`).join("");
+    $("#blocks").innerHTML = d.risk_blocks.length ? smallTable([["Rule", r => esc(r.rule)], ["Blocks", r => r.n, "num"]], d.risk_blocks) : `<div class="empty">No risk check has blocked a signal yet.</div>`;
+    $("#skips").innerHTML = d.skip_reasons.length ? smallTable([["Reason (numbers shown as #)", r => esc(r.reason)], ["Count", r => r.n, "num"]], d.skip_reasons) : `<div class="empty">No skips recorded.</div>`;
+    $("#sigRows").innerHTML = d.signals.map(g => `<tr><td>${esc(g.day)}</td><td>${esc(g.time_utc.slice(11, 16))}</td><td>${esc(g.ticker)}</td>
+      <td class="num">${money(g.price)}</td><td class="num">${g.volume_ratio ?? "-"}x</td><td>${esc(g.result)}</td>
+      <td>${g.blocked_by ? `<span class="bad">&#10007; ${esc(g.blocked_by)}</span> <span class="meta">${esc(g.block_reason || "")}</span>` : g.checks ? `<span class="ok">&#10003; ${g.checks} passed</span>` : "-"}</td>
+      <td>${esc(g.final_state)}</td></tr>`).join("") || empty(8, "No signals yet.");
+  }
+  if (ex.available) {
+    $("#exTiles").innerHTML = [
+      tile("Orders sent", ex.orders_sent, `${ex.filled} filled, ${ex.rejected} rejected`),
+      tile("Fill rate", ex.fill_rate == null ? "-" : pct(ex.fill_rate), "filled of sent"),
+      tile("Avg slippage", ex.avg_slippage_bps == null ? "-" : ex.avg_slippage_bps + " bps", ex.worst_slippage_bps == null ? "" : "worst " + ex.worst_slippage_bps + " bps"),
+      tile("Signal to fill", ex.median_signal_to_fill_s == null ? "-" : ex.median_signal_to_fill_s + " s", "median")
+    ].join("");
+    $("#exRows").innerHTML = ex.orders.map(o => `<tr><td>${esc(o.day)}</td><td>${esc(o.ticker)}</td><td>${esc(o.status)}</td>
+      <td class="num">${o.filled_qty}/${o.qty}</td><td class="num">${money(o.signal)}</td><td class="num">${money(o.limit)}</td><td class="num">${money(o.fill)}</td>
+      <td class="num ${o.slippage_bps > 10 ? "bad" : ""}">${o.slippage_bps == null ? "-" : o.slippage_bps + " bps"}</td>
+      <td class="num">${o.signal_to_fill_s == null ? "-" : o.signal_to_fill_s + " s"}</td></tr>`).join("") || empty(9, "No orders yet.");
+  }
+  if (gt.available) {
+    $("#gateBox").innerHTML = `<p><b class="${gt.passed ? "ok" : "bad"}">${gt.passed ? "&#10003; GATE: PASS" : "&#10007; GATE: NOT PASSED"}</b>
+      <span class="meta"> &middot; in-sample ${gt.split.in_sample_days} days / ${gt.split.in_sample_trades} trades, out-of-sample ${gt.split.out_of_sample_days} days / ${gt.split.out_of_sample_trades} trades</span></p>`
+      + gt.checks.map(c => {
+          const done = c.progress >= 1, color = done ? css("--good") : c.progress > 0 ? css("--warn") : css("--bad");
+          return `<div class="gauge"><div class="top"><span>${done ? "&#10003;" : "&#10007;"} ${esc(c.name)}: <b>${esc(c.value)}</b> <span class="meta">(needs ${esc(c.target)})</span></span><span>${Math.round(c.progress * 100)}%</span></div>
+            <div class="track" role="progressbar" aria-valuenow="${Math.round(c.progress * 100)}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(c.name)}"><div class="fill" style="width:${Math.max(2, c.progress * 100)}%;background:${color}"></div></div></div>`;
+        }).join("")
+      + (gt.failures.length ? `<h3>What is missing</h3><ul>${gt.failures.map(f => `<li>${esc(f)}</li>`).join("")}</ul>` : "");
+  }
+  renderStrategy(ADMIN.strategy);
+  const up = sy.dashboard_uptime_s, kb = (b) => b == null ? "-" : (b / 1024).toFixed(1) + " KB";
+  $("#sysRows").innerHTML = kv([["Python", esc(sy.python)], ["Platform", esc(sy.platform)],
+    ["Dashboard up", `${Math.floor(up / 3600)}h ${Math.floor(up % 3600 / 60)}m`],
+    ["Database file", `${esc(sy.database_file)} (${kb(sy.database_bytes)}, WAL ${kb(sy.wal_bytes)})`],
+    ["Schema version", esc(sy.schema_version ?? "-")], ["Config file", `${esc(sy.config_file)} ${sy.config_present ? "" : '<span class="bad">missing</span>'}`]]);
+}
+function renderStrategy(sv) {
+  if (!sv) return;
+  const pend = sv.pending || [];
+  $("#pendCard").hidden = !pend.length;
+  $("#pending").innerHTML = pend.map(p => `<tr><td>${p.candidate_id}</td><td>${esc(p.ticker)}</td><td class="num">${p.qty}</td>
+    <td class="num">${money(p.limit)}</td><td class="num">${money(p.stop)}</td><td class="num">${money(p.risk)}</td>
+    <td class="num">${p.seconds_left}s</td></tr>`).join("");
+  const mark = (ok) => ok == null ? `<span class="meta">&ndash;</span>` : ok ? `<span class="ok">&#10003;</span>` : `<span class="bad">&#10007;</span>`;
+  if (sv.stage) {
+    const sg = sv.stage;
+    $("#stageBox").innerHTML = `<p><b>Stage ${sg.stage}: ${esc(sg.name)}</b> ${sg.ready ? `<span class="pill ok">&#10003; ready to move on</span>` : `<span class="pill">in progress</span>`}</p>`
+      + (sg.items.length ? smallTable([["", r => mark(r.ok)], ["Condition", r => esc(r.name)], ["Now", r => esc(r.have ?? "-"), "num"], ["Needs", r => esc(r.need), "num"]], sg.items) : "")
+      + `<p class="meta">${esc(sg.next)}</p>`;
+  } else { $("#stageBox").innerHTML = `<div class="empty">No database yet.</div>`; }
+  if (sv.health) {
+    const h = sv.health;
+    const show = (c) => c.value == null ? "-" : c.unit === "c" ? money(c.value / 100) : `${c.value}${c.unit === "%" ? "%" : " " + c.unit}`;
+    const lim = (c) => c.unit === "c" ? "$0.00" : `${c.limit}${c.unit === "%" ? "%" : " " + c.unit}`;
+    $("#healthBox").innerHTML = (h.warnings.length ? `<div class="bad">&#9888; ${h.warnings.map(esc).join("<br>&#9888; ")}</div>` : `<div class="ok">&#10003; No stop-the-strategy warning (${h.trades} trades).</div>`)
+      + smallTable([["", c => mark(c.ok)], ["Check", c => esc(c.name)], ["Now", c => show(c), "num"], ["Limit", c => esc(lim(c)), "num"]], h.checks);
+  } else { $("#healthBox").innerHTML = `<div class="empty">No trades yet.</div>`; }
+  const scr = sv.screens || [];
+  $("#screenBox").innerHTML = (scr.length ? smallTable([["Ticker", r => esc(r.ticker)], ["Result", r => esc(r.state)], ["Why", r => esc(r.reason)]], scr) : `<div class="empty">Nothing skipped, blocked or expired today.</div>`)
+    + `<h3>Earnings dates (from config)</h3>` + smallTable([["Ticker", r => esc(r.ticker)], ["", r => r.skip ? `<span class="bad">skip</span>` : r.known ? `<span class="ok">ok</span>` : `<span class="meta">no date</span>`], ["Note", r => esc(r.note)]], sv.earnings || []);
+  const cf = sv.settings || {}, yes = (v) => v ? "on" : "off";
+  $("#ruleBox").innerHTML = "<table>" + kv([
+    ["Order approval", `${yes(cf.approval_required)}, ${cf.approval_timeout_s}s to answer`],
+    ["Unfilled entry cancelled after", `${cf.entry_timeout_s}s`],
+    ["Universe floor", `${yes(cf.check_universe)}: close &ge; $${cf.min_price_usd}, volume &ge; ${Number(cf.min_avg_volume || 0).toLocaleString()}/day`],
+    ["SPY first-15-min move", `${yes(cf.check_market_move)}: skip the day beyond ${cf.max_market_move_pct}%`],
+    ["Spread at trigger", `${yes(cf.check_spread)}: block beyond ${cf.max_spread_pct}%`],
+    ["Earnings check", esc(cf.earnings_check)]]) + "</table>";
+}
+async function loadBroker() {
+  let b; try { b = await getJSON("/api/bot/broker"); } catch (e) { return; }
+  if (!b.connected) { $("#brokerBox").innerHTML = `<div class="meta">${esc(b.message)}</div>`; return; }
+  const a = b.account;
+  $("#brokerBox").innerHTML = `<div class="row"><span class="pill">equity ${money(a.equity)}</span><span class="pill">cash ${money(a.cash)}</span>
+    <span class="pill">buying power ${money(a.buying_power)}</span>${a.trading_blocked ? `<span class="pill bad">&#9888; trading blocked by broker</span>` : `<span class="pill ok">&#10003; trading allowed</span>`}</div>
+    ${b.mismatches.length ? `<div class="bad">&#9888; Bot and broker disagree: ${b.mismatches.map(esc).join("; ")}</div>` : `<div class="ok">&#10003; Bot and broker agree on positions.</div>`}
+    ${smallTable([["Symbol", r => esc(r.symbol)], ["Broker qty", r => r.qty, "num"], ["Bot expects", r => r.bot_expects, "num"],
+      ["Avg entry", r => money(r.avg_entry), "num"], ["Market value", r => money(r.market_value), "num"]], b.positions)}`;
+}
+
+/* ---------- event log ---------- */
+let logPage = 1;
+async function loadLog() {
+  let a; try { a = await getJSON(`/api/bot/audit?q=${encodeURIComponent($("#logQ").value.trim())}&page=${logPage}`); } catch (e) { return; }
+  const pages = Math.max(1, Math.ceil(a.total / a.per_page || 1));
+  $("#logCount").textContent = `${a.total} events`;
+  $("#logPage").textContent = `page ${a.page || 1} of ${pages}`;
+  $("#logPrev").disabled = logPage <= 1; $("#logNext").disabled = logPage >= pages;
+  $("#logRows").innerHTML = a.events.map(e => `<tr><td>${esc(e.day || "")}</td><td>${utc16(e.time_utc)}</td><td>${esc(e.event)}</td><td>${esc(e.payload)}</td></tr>`).join("") || empty(4, "No events match.");
+  $("#setRows").innerHTML = a.settings.map(x => `<tr><td>${utc16(x.time_utc)}</td><td>${esc(x.key)}</td><td>${esc(x.old)}</td><td>${esc(x.new)}</td><td>${esc(x.source)}</td></tr>`).join("") || empty(5, "No settings changes recorded.");
+}
+$("#logGo").addEventListener("click", () => { logPage = 1; loadLog(); });
+$("#logQ").addEventListener("keydown", e => { if (e.key === "Enter") { logPage = 1; loadLog(); } });
+$("#logPrev").addEventListener("click", () => { logPage = Math.max(1, logPage - 1); loadLog(); });
+$("#logNext").addEventListener("click", () => { logPage++; loadLog(); });
+
+/* ---------- emergency stop ---------- */
+$("#stopBtn").addEventListener("click", () => { $("#stopWord").value = ""; $("#stopMsg").textContent = ""; $("#stopDlg").showModal(); $("#stopWord").focus(); });
+$("#stopCancel").addEventListener("click", () => $("#stopDlg").close());
+$("#stopGo").addEventListener("click", async () => {
+  if ($("#stopWord").value.trim() !== "STOP") { $("#stopMsg").textContent = "Type STOP in capitals to confirm."; return; }
+  $("#stopGo").disabled = true;
+  try {
+    const r = await fetch("/api/bot/stop", {method: "POST", headers: {"Content-Type": "application/json", "X-Bot-Panel": "1"}, body: JSON.stringify({confirm: "STOP"})});
+    const j = await r.json();
+    $("#stopMsg").innerHTML = `<span class="${j.ok ? "ok" : "bad"}">${esc(j.message)}</span>`;
+    if (j.ok) loadAll();
+  } catch (e) { $("#stopMsg").textContent = "Could not reach the dashboard."; }
+  $("#stopGo").disabled = false;
+});
+
+/* load */
+async function getJSON(url) {
+  const r = await fetch(url, {cache: "no-store"});
+  if (r.status === 401) { location.href = "/login?next=bot"; throw new Error("login"); }
+  return r.json();
+}
+async function loadAll() {
+  try { DATA = await getJSON("/api/bot/overview"); } catch (e) { return; }
+  $("#now").textContent = "Updated " + DATA.now.replace("T", " ").slice(0, 19) + " UTC";
+  clockData = DATA.clock; clockSecs = DATA.clock.seconds; renderClock();
+  fillSelect("#fTicker", DATA.trades.map(t => t.ticker));
+  fillSelect("#fExit", DATA.trades.map(t => t.exit_reason || "unknown"));
+  renderOverview(DATA); renderTrades(); renderAnalytics(); renderSessions(DATA.sessions); renderSystem(DATA); renderCharts();
+  loadAdmin();
+  const on = (v) => $("#v-" + v).classList.contains("on");
+  if (on("live")) loadLive();
+  if (on("execution")) loadBroker();
+  if (on("research")) loadResearch();
+  if (on("markets")) loadMarkets();
+}
+setInterval(() => { if ($("#auto").checked && !$("#story").open && !$("#stopDlg").open) loadAll(); }, 30000);
+$("#refresh").addEventListener("click", loadAll);
+let resizeT; addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (DATA) renderCharts(); renderLive(); }, 150); });
+function tabFromHash() { const t = location.hash.slice(1); if (t && $("#v-" + t)) showTab(t); }
+addEventListener("hashchange", tabFromHash);
+tabFromHash();
+loadAll();
+</script>
+</body>
+</html>

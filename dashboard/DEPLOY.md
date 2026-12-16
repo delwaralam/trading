@@ -81,13 +81,42 @@ trader.example.com {
 }
 ```
 
-Run `sudo systemctl reload caddy`. Open `https://trader.example.com` and enter your password.
+Run `sudo systemctl reload caddy`. Open `https://trader.example.com`. You get a login page;
+enter your password.
+
+### Login details
+- The login page sets a session cookie (HttpOnly, SameSite=Strict) that lasts 12 hours.
+- Restarting the dashboard logs everyone out (the signing key is made fresh at each start).
+- Five wrong passwords within 5 minutes lock the login for the rest of those 5 minutes.
+- Scripts can still use HTTP Basic with the same password.
+- `/health` needs no login and returns only `ok` and problem text.
+- The bot panel is at `/bot`. It cannot place orders, change settings or clear halts.
+  Its one control, Emergency stop, sets a manual halt after you type STOP; Telegram /start clears it.
+- The Live market tab fetches Yahoo 5-minute bars from the dashboard server (cached 60 s).
+  The Execution tab reads your Alpaca account with GET requests only, when the keys are set (cached 30 s).
 
 ## 6. Check it works
 
 - Open the page and log in.
 - Press **Generate briefing**. You should get a plan within about a minute.
 - You should receive a Telegram message at the next market hour, or send a test by restarting the service after 08:30.
+
+## 7. The Tools page, step by step
+
+The main page (`/`) runs the skill tools in the order a trade is planned. The checklist at
+the top shows which steps are done, from the files the tools wrote in `trader/`.
+
+1. **Find:** Pre-market scan (about 5 minutes for the whole list; the page shows its
+   progress and you can reload while it runs), Opening-range scan (after 9:50 New York),
+   News (the ticker you type, or your plan, holdings and the top 10 of the watchlist).
+2. **Plan:** type a ticker (or click one in the watchlist), Check entry, then Plan exit.
+   Before a trigger, give an entry price, and a New York time if you want the Time Machine.
+3. **Size and check:** the first time, press **Set up rules**: it copies the example rules
+   to `trader/config.json` ($5,000 budget, $50 max loss a trade, paper on) and never
+   overwrites yours. Edit that file to change them. Then Size trade and Risk check.
+4. **Watch:** Alerts from plan, then Check alerts.
+
+Nothing on this page places an order. Orders go through `/trader-broker` in Claude.
 
 ## Things to know
 

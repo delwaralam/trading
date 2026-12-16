@@ -15,7 +15,7 @@ from bot import poll, state as st, store as store_module, watch  # noqa: E402
 from bot.broker import BrokerError  # noqa: E402
 
 FIXTURE = ROOT / "bot" / "fixtures" / "TSLA-2026-10-19-5m.json"
-CFG = config.load(ROOT / "bot" / "config.example.json")
+CFG = dict(config.load(ROOT / "bot" / "config.example.json"), approval_required=False)  # stage 2 path
 DAY = date(2026, 10, 19)
 
 

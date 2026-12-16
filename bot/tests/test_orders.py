@@ -37,7 +37,9 @@ class FakeBroker:
         return "broker-123"
 
     def order(self, broker_id):
-        return {"id": broker_id, "status": self.status, "filled_qty": 6, "filled_avg_c": 36580}
+        filled = 6 if self.status == "filled" else getattr(self, "partial", 0)
+        return {"id": broker_id, "status": self.status, "filled_qty": filled,
+                "filled_avg_c": 36580 if filled else None}
 
 
 class Base(unittest.TestCase):
