@@ -16,7 +16,7 @@ from pathlib import Path
 # Patterns for common secret formats. Each entry: (name, regex).
 PATTERNS = [
     ("Anthropic API key", re.compile(r"sk-ant-[A-Za-z0-9_\-]{20,}")),
-    ("Telegram bot token", re.compile(r"\b\d{8,12}:[A-Za-z0-9_\-]{30,}\b")),
+    ("Telegram bot token", re.compile(r"(?<!\d)\d{8,12}:[A-Za-z0-9_\-]{30,}")),
     ("Alpaca key id header", re.compile(r"APCA-API-(KEY-ID|SECRET-KEY)\s*[:=]")),
     ("Private key block", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
     ("Assigned secret", re.compile(

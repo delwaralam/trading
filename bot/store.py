@@ -53,8 +53,23 @@ class Store:
             self.conn.execute("PRAGMA journal_mode = WAL")
         self.migrate(migrations_dir)
 
+    @classmethod
+    def read_only(cls, path):
+        """Open an existing database for reading only: no migrations, no WAL change, no writes."""
+        obj = cls.__new__(cls)
+        obj.path = str(path)
+        obj.conn = sqlite3.connect(f"file:{Path(path).as_posix()}?mode=ro", uri=True,
+                                   isolation_level=None)
+        obj.conn.row_factory = sqlite3.Row
+        obj.conn.execute("PRAGMA foreign_keys = ON")
+        return obj
+
     def close(self):
         self.conn.close()
+
+    def transaction(self):
+        """Run several writes as one unit: all of them commit, or none do."""
+        return _Transaction(self.conn)
 
     # ----- migrations -------------------------------------------------------
 
@@ -173,6 +188,9 @@ class Store:
     def set_order_status(self, order_id, status):
         self.conn.execute("UPDATE orders SET status = ? WHERE id = ?", (status, str(order_id)))
 
+    def set_broker_id(self, order_id, broker_id):
+        self.conn.execute("UPDATE orders SET broker_id = ? WHERE id = ?", (str(broker_id), str(order_id)))
+
     def get_order(self, order_id):
         return _one(self.conn.execute("SELECT * FROM orders WHERE id = ?", (str(order_id),)))
 
@@ -214,11 +232,41 @@ class Store:
 
     # ----- halts ------------------------------------------------------------
 
-    def set_halt(self, session_id, reason, set_at):
+    def set_halt(self, session_id, reason, set_at, kind="auto"):
+        if kind not in ("auto", "manual"):
+            raise ValueError("halt kind must be auto or manual")
         cur = self.conn.execute(
-            "INSERT INTO halts (session_id, reason, set_at) VALUES (?, ?, ?)",
-            (session_id, reason, utc_iso(set_at)))
+            "INSERT INTO halts (session_id, reason, set_at, kind) VALUES (?, ?, ?, ?)",
+            (session_id, reason, utc_iso(set_at), kind))
         return cur.lastrowid
+
+    def get_halt(self, halt_id):
+        return _one(self.conn.execute("SELECT * FROM halts WHERE id = ?", (halt_id,)))
+
+    def open_halts(self, session_id=None, kind=None):
+        """Halts not yet cleared. Filter by session, by kind, or both."""
+        sql = "SELECT * FROM halts WHERE cleared_at IS NULL"
+        args = []
+        if session_id is not None:
+            sql += " AND session_id = ?"
+            args.append(session_id)
+        if kind is not None:
+            sql += " AND kind = ?"
+            args.append(kind)
+        return _all(self.conn.execute(sql + " ORDER BY id", args))
+
+    def get_candidate(self, candidate_id):
+        return _one(self.conn.execute("SELECT * FROM candidates WHERE id = ?", (candidate_id,)))
+
+    def orders_for_session(self, session_id):
+        return _all(self.conn.execute(
+            "SELECT o.* FROM orders o JOIN candidates c ON o.candidate_id = c.id"
+            " WHERE c.session_id = ? ORDER BY o.submitted_at, o.id", (session_id,)))
+
+    def trades_for_session(self, session_id):
+        return _all(self.conn.execute(
+            "SELECT t.* FROM trades t JOIN candidates c ON t.candidate_id = c.id"
+            " WHERE c.session_id = ? ORDER BY t.closed_at, t.id", (session_id,)))
 
     def clear_halt(self, halt_id, cleared_at, cleared_by):
         if not cleared_by:
@@ -265,6 +313,19 @@ class Store:
 
     def list_setting_changes(self):
         return _all(self.conn.execute("SELECT * FROM settings_history ORDER BY id"))
+
+
+class _Transaction:
+    def __init__(self, conn):
+        self.conn = conn
+
+    def __enter__(self):
+        self.conn.execute("BEGIN IMMEDIATE")
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.conn.execute("ROLLBACK" if exc_type else "COMMIT")
+        return False      # never swallow the error
 
 
 def _one(cur):

@@ -82,6 +82,14 @@
 orders. To send one, use <code>/trader-broker</code> in Claude and type your yes. Not financial advice.</div>
 
 <section class="card" style="margin:0 16px 16px">
+  <h2>Trading bot <small id="bot-day"></small></h2>
+  <p class="meta" style="margin:0 0 8px">Read-only. The bot runs on its own; this page only shows what it recorded. Clearing a halt is done in Telegram (/start) or on the server, not here.</p>
+  <pre class="out" id="bot-out">Loading bot status…</pre>
+  <h2 style="margin-top:12px">Trade history</h2>
+  <pre class="out" id="bot-hist">Loading trade history…</pre>
+</section>
+
+<section class="card" style="margin:0 16px 16px">
   <h2>Today's briefing <small id="brief-date"></small></h2>
   <div class="actions" style="padding:0 0 10px">
     <button id="brief-btn" class="primary">Generate briefing</button>
@@ -195,6 +203,31 @@ async function load() {
   }
 }
 
+async function loadBot() {
+  try {
+    const s = await (await fetch("/api/bot", {cache: "no-store"})).json();
+    const h = await (await fetch("/api/bot/history", {cache: "no-store"})).json();
+    if (!s.available) {
+      $("#bot-out").textContent = s.message;
+    } else if (!s.session) {
+      $("#bot-out").textContent = s.message;
+    } else {
+      $("#bot-day").textContent = s.day + " (" + s.mode + ")";
+      const cand = s.candidates.map(c => `${c.ticker}: ${c.state}` + (c.skip_reason ? ` (${c.skip_reason})` : "")).join("\n") || "No candidates yet.";
+      const halts = s.halts.map(x => `HALT [${x.kind}] ${x.reason}`).join("\n") || "Halts: none";
+      const ev = s.events.map(e => `${e.time_utc.slice(11, 16)} ${e.event} ${e.payload}`).join("\n") || "No events yet.";
+      $("#bot-out").textContent = cand + "\n\n" + halts + "\n\nRecent events:\n" + ev;
+    }
+    if (!h.available || !h.trades.length) {
+      $("#bot-hist").textContent = "No trades recorded yet.";
+    } else {
+      $("#bot-hist").textContent = h.trades.map(t => `${t.closed_at.slice(0, 16)}  ${t.qty} sh  in ${t.entry}  out ${t.exit}  P&L ${t.pnl}  R ${t.r}  ${t.exit_reason}`).join("\n");
+    }
+  } catch (e) {
+    $("#bot-out").textContent = "could not load bot status";
+  }
+}
+
 async function run(name, btn) {
   const body = {};
   if (btn.dataset.ticker) {
@@ -224,7 +257,7 @@ async function run(name, btn) {
 }
 
 document.querySelectorAll("button[data-run]").forEach(b => b.addEventListener("click", () => run(b.dataset.run, b)));
-$("#refresh").addEventListener("click", load);
+$("#refresh").addEventListener("click", () => { load(); loadBot(); });
 
 // ---- Daily briefing (Claude) ----
 async function loadBriefing() {
@@ -269,6 +302,7 @@ async function loadSkills() {
 loadBriefing();
 loadSkills();
 load();
+loadBot();
 setInterval(load, 15000);
 </script>
 </body>

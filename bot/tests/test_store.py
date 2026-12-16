@@ -24,9 +24,9 @@ class Base(unittest.TestCase):
 
 
 class Migrations(unittest.TestCase):
-    def test_empty_database_gets_version_1_and_all_tables(self):
+    def test_empty_database_gets_all_migrations_and_tables(self):
         s = store.Store(":memory:")
-        self.assertEqual(s.schema_version(), 1)
+        self.assertEqual(s.schema_version(), 3)
         names = {r["name"] for r in s.conn.execute(
             "SELECT name FROM sqlite_master WHERE type = 'table'")}
         for table in ("sessions", "candidates", "signals", "risk_checks", "orders",
@@ -40,7 +40,7 @@ class Migrations(unittest.TestCase):
         s.migrate()
         s.migrate()
         rows = s.conn.execute("SELECT COUNT(*) AS n FROM schema_version").fetchone()
-        self.assertEqual(rows["n"], 1)
+        self.assertEqual(rows["n"], 3)          # migrations 001, 002 and 003, each once
         s.close()
 
     def test_broken_migration_rolls_back_and_raises(self):

@@ -28,6 +28,9 @@ from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import notify  # noqa: E402  (Telegram sender, same folder)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from bot import web as bot_web  # noqa: E402  (read-only views of the trading bot database)
+BOT_DB = Path(os.environ.get("TRADER_BOT_DB", Path(__file__).resolve().parents[1] / "bot" / "data" / "bot.db"))
 
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parent                      # where trader/ lives
@@ -428,6 +431,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, skill_guide())
         if path == "/api/schedule":
             return self._json(200, SCHED)
+        if path == "/api/bot":                       # read-only: the bot never trusts the page
+            return self._json(200, bot_web.status(BOT_DB))
+        if path == "/api/bot/history":
+            return self._json(200, bot_web.history(BOT_DB))
         if path == "/api/briefing":
             day = str(datetime.date.today())
             p = briefing_path(day)
