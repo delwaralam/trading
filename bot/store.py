@@ -1,0 +1,280 @@
+"""The only module that talks to the database (SQLite now, MySQL later).
+
+Rules (BOT_DEV_PLAN.md section 3):
+- Money is stored as integer cents. Prices passed in must already be ints.
+- Times are stored as UTC ISO-8601 text. Naive datetimes are refused.
+- Foreign keys are enforced on every connection.
+- Migrations in bot/migrations/ are applied in order, each in its own transaction.
+- Nothing outside this file runs SQL.
+"""
+import json
+import re
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+MIGRATIONS = HERE / "migrations"
+
+EVENTS = {"SIGNAL", "RISK_CHECK", "SUBMIT", "FILL", "STOP_HIT", "TARGET_HIT",
+          "FLATTEN", "HALT", "KILL", "RECONCILE", "ERROR"}
+MIGRATION_RE = re.compile(r"^(\d{3})_[a-z0-9_]+\.sql$")
+
+
+def utc_iso(dt):
+    """Format an aware datetime as UTC ISO-8601 text. Refuses naive datetimes."""
+    if dt.tzinfo is None:
+        raise ValueError("datetime must be timezone-aware")
+    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def cents(value):
+    """Require an integer number of cents. Floats are refused so money never drifts."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise TypeError(f"money must be integer cents, got {value!r}")
+    return value
+
+
+def to_cents(dollars):
+    """Convert a dollar amount to integer cents, rounded to the nearest cent."""
+    return int(round(float(dollars) * 100))
+
+
+class Store:
+    def __init__(self, path=":memory:", migrations_dir=MIGRATIONS):
+        self.path = str(path)
+        if self.path != ":memory:":
+            Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+        # isolation_level=None: we manage transactions ourselves.
+        self.conn = sqlite3.connect(self.path, isolation_level=None)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA foreign_keys = ON")
+        if self.path != ":memory:":
+            self.conn.execute("PRAGMA journal_mode = WAL")
+        self.migrate(migrations_dir)
+
+    def close(self):
+        self.conn.close()
+
+    # ----- migrations -------------------------------------------------------
+
+    def migrate(self, migrations_dir=MIGRATIONS):
+        self.conn.execute(
+            "CREATE TABLE IF NOT EXISTS schema_version ("
+            " version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)")
+        current = self.schema_version()
+        files = []
+        for f in Path(migrations_dir).iterdir():
+            m = MIGRATION_RE.match(f.name)
+            if m:
+                files.append((int(m.group(1)), f))
+        for version, f in sorted(files):
+            if version <= current:
+                continue
+            self._apply(version, f.read_text())
+
+    def _apply(self, version, sql):
+        statements = [s.strip() for s in _strip_comments(sql).split(";") if s.strip()]
+        self.conn.execute("BEGIN")
+        try:
+            for stmt in statements:
+                self.conn.execute(stmt)
+            self.conn.execute(
+                "INSERT INTO schema_version (version, applied_at) VALUES (?, ?)",
+                (version, utc_iso(datetime.now(timezone.utc))))
+            self.conn.execute("COMMIT")
+        except Exception:
+            self.conn.execute("ROLLBACK")
+            raise
+
+    def schema_version(self):
+        row = self.conn.execute("SELECT MAX(version) AS v FROM schema_version").fetchone()
+        return row["v"] or 0
+
+    # ----- sessions ---------------------------------------------------------
+
+    def start_session(self, day, mode, started_at):
+        cur = self.conn.execute(
+            "INSERT INTO sessions (day, mode, started_at, status) VALUES (?, ?, ?, 'open')",
+            (day, mode, utc_iso(started_at)))
+        return cur.lastrowid
+
+    def end_session(self, session_id, status, ended_at):
+        if status not in ("closed", "skipped"):
+            raise ValueError("status must be closed or skipped")
+        self.conn.execute("UPDATE sessions SET status = ?, ended_at = ? WHERE id = ?",
+                          (status, utc_iso(ended_at), session_id))
+
+    def get_session(self, day):
+        return _one(self.conn.execute("SELECT * FROM sessions WHERE day = ?", (day,)))
+
+    # ----- candidates -------------------------------------------------------
+
+    def add_candidate(self, session_id, ticker, state="WATCHING"):
+        cur = self.conn.execute(
+            "INSERT INTO candidates (session_id, ticker, state) VALUES (?, ?, ?)",
+            (session_id, ticker.upper(), state))
+        return cur.lastrowid
+
+    def set_candidate_state(self, candidate_id, state, range_high_cents=None,
+                            range_low_cents=None, skip_reason=None):
+        if range_high_cents is not None:
+            cents(range_high_cents)
+        if range_low_cents is not None:
+            cents(range_low_cents)
+        self.conn.execute(
+            "UPDATE candidates SET state = ?,"
+            " range_high_cents = COALESCE(?, range_high_cents),"
+            " range_low_cents = COALESCE(?, range_low_cents),"
+            " skip_reason = COALESCE(?, skip_reason) WHERE id = ?",
+            (state, range_high_cents, range_low_cents, skip_reason, candidate_id))
+
+    def get_candidates(self, session_id):
+        return _all(self.conn.execute(
+            "SELECT * FROM candidates WHERE session_id = ? ORDER BY ticker", (session_id,)))
+
+    # ----- signals and risk checks -----------------------------------------
+
+    def add_signal(self, candidate_id, time, price_cents, volume_ratio, result):
+        cur = self.conn.execute(
+            "INSERT INTO signals (candidate_id, time_utc, price_cents, volume_ratio, result)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (candidate_id, utc_iso(time), cents(price_cents), volume_ratio, result))
+        return cur.lastrowid
+
+    def add_risk_check(self, signal_id, rule, result, reason, time):
+        if result not in ("PASS", "BLOCK"):
+            raise ValueError("result must be PASS or BLOCK")
+        cur = self.conn.execute(
+            "INSERT INTO risk_checks (signal_id, rule, result, reason, time_utc)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (signal_id, rule, result, reason, utc_iso(time)))
+        return cur.lastrowid
+
+    def risk_checks_for(self, signal_id):
+        return _all(self.conn.execute(
+            "SELECT * FROM risk_checks WHERE signal_id = ? ORDER BY id", (signal_id,)))
+
+    # ----- orders and fills -------------------------------------------------
+
+    def add_order(self, order_id, candidate_id, side, qty, limit_cents, stop_cents,
+                  target_cents, status, submitted_at):
+        if side not in ("buy", "sell"):
+            raise ValueError("side must be buy or sell")
+        for value in (limit_cents, stop_cents, target_cents):
+            if value is not None:
+                cents(value)
+        self.conn.execute(
+            "INSERT INTO orders (id, candidate_id, side, qty, limit_cents, stop_cents,"
+            " target_cents, status, submitted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (str(order_id), candidate_id, side, qty, limit_cents, stop_cents,
+             target_cents, status, utc_iso(submitted_at)))
+
+    def set_order_status(self, order_id, status):
+        self.conn.execute("UPDATE orders SET status = ? WHERE id = ?", (status, str(order_id)))
+
+    def get_order(self, order_id):
+        return _one(self.conn.execute("SELECT * FROM orders WHERE id = ?", (str(order_id),)))
+
+    def add_fill(self, order_id, time, price_cents, qty):
+        cur = self.conn.execute(
+            "INSERT INTO fills (order_id, time_utc, price_cents, qty) VALUES (?, ?, ?, ?)",
+            (str(order_id), utc_iso(time), cents(price_cents), qty))
+        return cur.lastrowid
+
+    def fills_for(self, order_id):
+        return _all(self.conn.execute(
+            "SELECT * FROM fills WHERE order_id = ? ORDER BY id", (str(order_id),)))
+
+    # ----- trades -----------------------------------------------------------
+
+    def add_trade(self, candidate_id, entry_cents, exit_cents, qty, exit_reason,
+                  closed_at, r_multiple=None):
+        cents(entry_cents)
+        cents(exit_cents)
+        pnl = (exit_cents - entry_cents) * qty
+        cur = self.conn.execute(
+            "INSERT INTO trades (candidate_id, entry_cents, exit_cents, qty, pnl_cents,"
+            " r_multiple, exit_reason, closed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (candidate_id, entry_cents, exit_cents, qty, pnl, r_multiple, exit_reason,
+             utc_iso(closed_at)))
+        return cur.lastrowid
+
+    def list_trades(self, day_from=None, day_to=None):
+        """Closed trades, optionally between two dates (YYYY-MM-DD, inclusive, UTC dates)."""
+        sql = "SELECT * FROM trades WHERE closed_at IS NOT NULL"
+        args = []
+        if day_from:
+            sql += " AND closed_at >= ?"
+            args.append(day_from + "T00:00:00Z")
+        if day_to:
+            sql += " AND closed_at <= ?"
+            args.append(day_to + "T23:59:59Z")
+        return _all(self.conn.execute(sql + " ORDER BY closed_at", args))
+
+    # ----- halts ------------------------------------------------------------
+
+    def set_halt(self, session_id, reason, set_at):
+        cur = self.conn.execute(
+            "INSERT INTO halts (session_id, reason, set_at) VALUES (?, ?, ?)",
+            (session_id, reason, utc_iso(set_at)))
+        return cur.lastrowid
+
+    def clear_halt(self, halt_id, cleared_at, cleared_by):
+        if not cleared_by:
+            raise ValueError("a halt must be cleared by a named person or chat")
+        self.conn.execute(
+            "UPDATE halts SET cleared_at = ?, cleared_by = ? WHERE id = ? AND cleared_at IS NULL",
+            (utc_iso(cleared_at), cleared_by, halt_id))
+
+    def active_halts(self, session_id):
+        return _all(self.conn.execute(
+            "SELECT * FROM halts WHERE session_id = ? AND cleared_at IS NULL ORDER BY id",
+            (session_id,)))
+
+    # ----- events -----------------------------------------------------------
+
+    def add_event(self, session_id, time, event, payload=None):
+        if event not in EVENTS:
+            raise ValueError(f"unknown event {event!r}")
+        text = None if payload is None else json.dumps(payload, sort_keys=True)
+        cur = self.conn.execute(
+            "INSERT INTO events (session_id, time_utc, event, payload) VALUES (?, ?, ?, ?)",
+            (session_id, utc_iso(time), event, text))
+        return cur.lastrowid
+
+    def list_events(self, limit=20, session_id=None):
+        if session_id is None:
+            rows = self.conn.execute(
+                "SELECT * FROM events ORDER BY id DESC LIMIT ?", (limit,))
+        else:
+            rows = self.conn.execute(
+                "SELECT * FROM events WHERE session_id = ? ORDER BY id DESC LIMIT ?",
+                (session_id, limit))
+        return _all(rows)
+
+    # ----- settings history -------------------------------------------------
+
+    def add_setting_change(self, time, key, old_value, new_value, source):
+        cur = self.conn.execute(
+            "INSERT INTO settings_history (time_utc, key, old_value, new_value, source)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (utc_iso(time), key, None if old_value is None else str(old_value),
+             None if new_value is None else str(new_value), source))
+        return cur.lastrowid
+
+    def list_setting_changes(self):
+        return _all(self.conn.execute("SELECT * FROM settings_history ORDER BY id"))
+
+
+def _one(cur):
+    row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def _all(cur):
+    return [dict(r) for r in cur.fetchall()]
+
+
+def _strip_comments(sql):
+    return "\n".join(line for line in sql.splitlines() if not line.strip().startswith("--"))
