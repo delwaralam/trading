@@ -1,15 +1,66 @@
 # Trading toolkit
 
-A personal day-trading toolkit in three parts. Python 3.9 or newer, standard library only:
-nothing to `pip install`.
+**A safety-first day-trading toolkit you run yourself: a web dashboard, a paper-trading stock bot, and crypto and gold signals, in plain Python with zero dependencies.**
+
+[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![No dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)](#3-install)
+[![Tests: 487](https://img.shields.io/badge/tests-487%20passing-brightgreen)](#33-check-it-works)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Paper first](https://img.shields.io/badge/trading-paper%20first-orange)](#1-safety-rules)
+
+> Educational only, not financial advice. Most day traders lose money. Paper trade first.
+
+If this project is useful to you, **please give it a ⭐ star**. It helps other people find it.
+
+---
+
+## Why this exists
+
+Most trading bots on GitHub are a strategy and a "buy" button. This one is built the other way
+around: **the risk rules come first, and nothing can trade unless they say yes.**
+
+- 🛡️ **Safety you can't switch off by accident.** Every order passes a risk check, a kill switch
+  stops new trades, a human must approve each order in the first stage, and live trading stays
+  locked until the paper results pass written gates.
+- 📦 **Zero dependencies.** Python's standard library only. No `pip install`, nothing to break.
+- 🧪 **Tested.** 487 automated tests, including failure drills (crash mid-order, broker rejects, position mismatch, stale data, corrupted backup).
+- 📊 **Honest numbers.** Walk-forward tests, Monte Carlo, robustness grids and a drift check
+  that compares live behaviour with the backtest, so you see the losing streaks too.
+- 📱 **Telegram built in.** Alerts, a daily plan, and commands like `/status`, `/approve`, `/stop`.
+
+## What's inside
 
 | Part | What it does | Places orders? |
 |---|---|---|
-| **Dashboard and Tools page** (`dashboard/`) | A password-protected web page that runs the 11 `trader-*` skill tools (scan, news, entry, exit, size, risk, alerts), a daily plan, and Telegram updates | No |
-| **Stock bot** (`bot/`) | Opening-range day-trading bot for US stocks on Alpaca, with a risk engine, kill switch, Telegram commands and an admin panel at `/bot` | Paper only, until the stage gates pass and you switch live on by hand |
-| **Crypto and gold signals** (`python3 -m bot signals`) | A daily breakout rule for Bitcoin, Ether, Solana and gold: Telegram alerts, a forward-test journal, and the "Crypto & gold" tab | No, signals only |
+| **Dashboard and Tools page** (`dashboard/`) | Password-protected web page that runs 11 trading tools (scanner, news, entry, exit, sizing, risk, alerts, time machine), a daily plan, and Telegram updates | No |
+| **Stock bot** (`bot/`) | Opening-range day-trading bot for US stocks on Alpaca: risk engine, halts, reconciliation, Telegram control, and a 12-tab admin panel | Paper only, until the stage gates pass and you switch live on by hand |
+| **Crypto and gold signals** (`python3 -m bot signals`) | Daily breakout rule for Bitcoin, Ether, Solana and gold: Telegram alerts, forward-test journal, drift check | No, signals only |
 
-> Educational only, not financial advice. Most day traders lose money. Paper trade first.
+## Results at a glance
+
+The crypto and gold daily rule, replayed day by day on real data from January 2021 to
+December 2026, exactly as the live job would have run:
+
+| Signals | Win rate | Average per trade | Total | Worst drawdown | Longest losing streak |
+|---|---|---|---|---|---|
+| 105 | 41.9% | +0.93R | +97.4R | 8.7R | 7 |
+
+R = the amount risked on one trade. After fees and slippage. Most of the profit comes from a
+few large winners, and there are months with no signal at all. Past results do not promise
+future results. Full research, including what did **not** work (1-minute to 4-hour bars), is
+in [CRYPTO_GOLD_PLAN.md](CRYPTO_GOLD_PLAN.md).
+
+## Quick start
+
+```bash
+git clone https://github.com/delwaralam/trading.git
+cd trading
+python3 -m unittest discover -s bot/tests -p "test_*.py"   # 487 tests, no keys needed
+python3 dashboard/server.py                                  # open http://127.0.0.1:8765
+python3 -m bot signals                                       # one crypto and gold check
+```
+
+Full setup, including keys, Telegram and running on a server, is below.
 
 ---
 
@@ -29,6 +80,7 @@ nothing to `pip install`.
 12. [Updating](#12-updating)
 13. [Troubleshooting](#13-troubleshooting)
 14. [More documents](#14-more-documents)
+15. [Credits, contributing and license](#15-credits-contributing-and-license)
 
 ---
 
@@ -364,7 +416,7 @@ bot/                 stock bot, signal job and the panel's data (python3 -m bot)
   migrations/           database schema
   tests/                the test suite
 dashboard/           web server, Tools page (index.html), admin panel (bot.html)
-skills/              the 11 trader-* skills (copy to ~/.claude/skills/, see 3.5)
+skills/              the 11 trader-* skills by Jake Schincariol, MIT (see 3.5)
 scripts/             check_secrets.py (pre-commit secret check)
 *.md                 plans, runbook and deployment guides
 ```
@@ -408,7 +460,29 @@ start it as in 7.3). If `skills/` changed, copy them again (3.5). Your settings,
 | `CRYPTO_GOLD_PLAN.md` | crypto and gold research, the numbers, the stages and your open decisions |
 | `BOT_PLAN.md`, `BOT_DEV_PLAN.md` | earlier plan and build tasks |
 
+## 15. Credits, contributing and license
+
+**Credits.** The 11 skills in `skills/` are an unchanged copy of
+[The Day Trader skill](https://github.com/Jakeschincariol/day-trader-skill) by
+Jake Schincariol, used under the MIT License (notice in `skills/LICENSE`). The dashboard,
+stock bot, signal job, research and tests are original to this project.
+
+**Contributing.** Issues and pull requests are welcome. Before you open a pull request:
+
+- run the full test suite and make sure it ends with `OK`;
+- keep the safety rules in section 1 intact: no order path around `bot/risk.py`, nothing
+  that lets the dashboard trade, paper by default;
+- standard library only, no new dependencies;
+- never commit keys, account numbers or personal data. The secret check (3.4) helps.
+
+**Found a security problem?** Please open an issue without the details, or contact the
+owner through GitHub, rather than posting a working exploit in public.
+
+**License.** [MIT](LICENSE) © 2026 Delwar Alam.
+
 ---
 
 Educational only, not financial advice. The author is not a licensed advisor. Past and
-tested results do not promise future results.
+tested results do not promise future results. Use at your own risk.
+
+If this saved you time, **a ⭐ star is the best thanks.**
