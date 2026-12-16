@@ -52,21 +52,28 @@ class RecordedDay(unittest.TestCase):
         self.assertEqual(len(self.summary["trades"]), 1)
         self.assertEqual(self.broker.calls[0][:5], ("TSLA", 6, 36594, 35832, 38804))
 
-    def test_entry_uses_the_limit_price_for_fill(self):
+    def test_entry_is_limit_plus_slippage(self):
+        # limit 365.94 + 0.05% (18 cents) = 366.12 paid per share
         trade = self.summary["trades"][0]
-        self.assertEqual(trade["entry_c"], 36594)
+        self.assertEqual(trade["entry_c"], 36594 + 18)
 
     def test_r_multiple_is_measured_from_the_fill(self):
-        # fill 365.94, stop 358.32: risk 7.62 per share. Exit 366.68: gain 0.74, so R = 0.0971
+        # costed entry 366.12, stop 358.32: risk 7.80. Costed exit 366.50: gain 0.38, so R = 0.0487
         trade = self.summary["trades"][0]
-        self.assertAlmostEqual(trade["r"], round((36668 - 36594) / (36594 - 35832), 4))
-        # and the P&L is consistent with that R on the same base
-        self.assertEqual(trade["pnl_c"], (36668 - 36594) * 6)
+        self.assertAlmostEqual(trade["r"], round(38 / 780, 4))
+        # P&L on the same costed prices: 0.38 x 6 shares
+        self.assertEqual(trade["pnl_c"], 38 * 6)
+
+    def test_commission_reduces_pnl_on_both_sides(self):
+        cfg = dict(CFG, commission_per_share_usd=0.01)     # 1 cent per share each side
+        summary, _, s, _ = run(recorded(), cfg)
+        s.close()
+        self.assertEqual(summary["trades"][0]["pnl_c"], (38 - 2) * 6)
 
     def test_fixture_ends_before_close_so_position_is_open_at_last_bar(self):
         trade = self.summary["trades"][0]
         self.assertEqual(trade["reason"], "open")
-        self.assertEqual(trade["exit_c"], 36668)     # 10:45 bar close, the last bar in the file
+        self.assertEqual(trade["exit_c"], 36668 - 18)   # 10:45 bar close 366.68, less 0.05% slippage
 
     def test_candidate_closed_and_one_trade_recorded(self):
         c = self.store.get_candidates(1)

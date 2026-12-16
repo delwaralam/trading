@@ -24,34 +24,38 @@ Read this before you run the bot. It covers what exists, how to use it, and what
 | Exit simulation | `bot/exits.py` | Built, tested |
 | Day replay | `bot/runner.py` | Built, tested on a recorded day |
 | Telegram messages | `bot/notify.py` | Built, tested with a fake sender |
+| Live loop | `bot/live.py` | Built, tested with a fake clock and broker |
+| Telegram polling | `bot/poll.py` | Built, tested with fake updates |
+| Heartbeat watchdog | `bot/watch.py` | Built, tested |
+| Server service files | `bot/deploy/`, `BOT_DEPLOY.md` | Written, not run on a server |
 | Telegram commands | `bot/control.py` | Built, tested (handler only, see gaps) |
 | Backup and restore | `bot/backup.py` | Built, tested |
-| Health check | `bot/health.py` | Built, tested (command line only) |
+| Health check | `bot/health.py` | Built, tested; `/health` on the dashboard |
 | Backtest and gate | `bot/backtest.py`, `bot/validate.py` | Built, tested on synthetic data |
 | Dashboard read-only views | `bot/web.py`, `dashboard/` | Built, tested; panel added |
 
-**Test count:** 294 bot tests pass (`python3 -m unittest discover -s bot/tests`).
+**Test count:** see the last test run (`python3 -m unittest discover -s bot/tests`).
 
-## 2. Gaps: what is NOT built yet
+## 2. Gaps: what is NOT done yet
 
-These are required by the spec and are not done. Do not treat the bot as live-ready.
+These are the limits that remain. Read them before you rely on the bot.
 
-1. **No live loop.** Nothing runs the day on its own clock: no 08:30 start, no 5-minute
-   reconciliation timer, no 16:05 report. `runner.replay_day` replays a saved day only.
-2. **No Telegram polling.** `control.Controller.handle()` works, but nothing receives
-   messages from Telegram and passes them to it.
-3. **Commissions are not modelled.** The backtest includes the slippage allowance only.
-   The spec asks for commissions and 0.05% slippage per side.
-4. **Only one recorded day exists** in `bot/fixtures/`. The spec needs at least 12 months.
-   The validation gate therefore fails on trade count, and that is the correct result.
-5. **No live market-data source is chosen.** Yahoo's chart feed is unofficial and can lag.
-   The spec's open decision on paid data is still open.
-6. **CLI gaps:** `run`, `status` and `flatten` are not written. `replay`, `health`,
-   `backup`, `restore` and `config-check` exist.
-7. **Backup schedule and pruning** (keep 30 days, run daily) are not set up.
-8. **No HTTP `/health` endpoint and no missed-job Telegram alert** (T25).
-9. **Server deployment** (T24) is not done. It needs a server and your decision on the provider.
-10. **Failure drills on a server** (M7) are not run. The drills that exist are unit tests (section 5).
+1. **No 12 months of data.** The only recorded day is in `bot/fixtures/`. The validation
+   gate needs at least 100 trades over 12 months, so it cannot pass yet. Getting that data
+   is a decision about a data provider, not a code task.
+2. **Live data source is unproven.** The live loop uses Yahoo's unofficial 5-minute feed,
+   which can lag. The bot treats late data as stale and blocks the entry, but Yahoo's
+   reliability from a server has not been measured.
+3. **Alpaca responses are not verified against the live API.** The adapter follows Alpaca's
+   documented shapes (bracket legs, client order ids). The tests use a fake broker, so the
+   first paper session is the real test. Watch the first day closely.
+4. **Commission is 0 by default** (`commission_per_share_usd`). Set your broker's real rate
+   before any backtest is read as a result.
+5. **Restart behaviour:** a restart re-sends the "bot ready" message, and a job already done
+   before the restart runs again that day (the in-memory job record is lost). Entries are not
+   repeated, because candidates and orders are kept in the database.
+6. **Server not set up.** `BOT_DEPLOY.md` has the steps, but they have not been run.
+7. **Not tested against real Telegram.** The messages and commands are tested with fakes.
 
 ## 3. Setup (you do these steps)
 

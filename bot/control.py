@@ -23,9 +23,13 @@ class Controller:
         self.states = states
         self.broker = broker
         self.chat_id = str(chat_id or "")
-        self.sid = session_id
+        self._session = session_id          # an id, or a callable giving today's id
         self.cfg = cfg
         self.clock = clock
+
+    @property
+    def sid(self):
+        return self._session() if callable(self._session) else self._session
 
     def handle(self, text, from_chat):
         """Reply text, or None when the sender is not allowed (no reply at all)."""

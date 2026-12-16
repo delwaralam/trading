@@ -31,6 +31,8 @@ NUMBERS = {
     "max_range_pct": (float, 3.0, 0.1, 20.0),
     "trigger_buffer_pct": (float, 0.1, 0.0, 5.0),
     "min_volume_ratio": (float, 1.2, 0.0, 10.0),
+    "slippage_per_side_pct": (float, 0.05, 0.0, 1.0),       # spec section 14: 0.05% each side
+    "commission_per_share_usd": (float, 0.0, 0.0, 1.0),     # set to your broker's real rate
 }
 TIMES = {
     "no_entries_before": "09:45",
@@ -48,7 +50,7 @@ STRINGS = {
     "mode": ("paper", ("paper", "live")),
     "broker": ("alpaca", ("alpaca",)),
 }
-LISTS = {"blocked": []}
+LISTS = {"blocked": [], "watchlist": []}
 MUST_BE_FALSE = {"allow_short", "allow_margin", "allow_options"}
 MUST_BE_TRUE = {"require_stop"}
 KNOWN = set(NUMBERS) | set(TIMES) | set(BOOLS) | set(STRINGS) | set(LISTS)
@@ -119,11 +121,12 @@ def validate(raw):
             continue
         out[name] = value
 
-    blocked = raw.get("blocked", [])
-    if not isinstance(blocked, list) or not all(isinstance(s, str) for s in blocked):
-        problems.append("blocked must be a list of ticker strings")
-    else:
-        out["blocked"] = [s.upper() for s in blocked]
+    for name in ("blocked", "watchlist"):
+        items = raw.get(name, [])
+        if not isinstance(items, list) or not all(isinstance(s, str) for s in items):
+            problems.append(f"{name} must be a list of ticker strings")
+        else:
+            out[name] = [s.upper() for s in items]
 
     # Cross-field rules, only when the individual values are valid.
     if not problems:

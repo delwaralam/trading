@@ -24,12 +24,13 @@ import base64
 import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import notify  # noqa: E402  (Telegram sender, same folder)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from bot import web as bot_web  # noqa: E402  (read-only views of the trading bot database)
+BOT_CONFIG = Path(os.environ.get("TRADER_BOT_CONFIG", Path(__file__).resolve().parents[1] / "bot" / "config.json"))
 BOT_DB = Path(os.environ.get("TRADER_BOT_DB", Path(__file__).resolve().parents[1] / "bot" / "data" / "bot.db"))
 
 HERE = Path(__file__).resolve().parent
@@ -420,9 +421,14 @@ class Handler(BaseHTTPRequestHandler):
         self._send(code, json.dumps(obj, default=str), "application/json")
 
     def do_GET(self):
+        parsed = urlparse(self.path)
+        if parsed.path == "/health":                 # monitors call this; no secrets, no facts
+            from bot import health as bot_health
+            rep = bot_health.check(BOT_DB, BOT_CONFIG, datetime.datetime.now(datetime.timezone.utc))
+            return self._json(200 if rep["ok"] else 503, {"ok": rep["ok"], "problems": rep["problems"]})
         if not self._allowed():
             return self._deny()
-        path = urlparse(self.path).path
+        path = parsed.path
         if path in ("/", "/index.html"):
             return self._send(200, INDEX.read_bytes(), "text/html; charset=utf-8")
         if path == "/api/state":
@@ -434,7 +440,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/bot":                       # read-only: the bot never trusts the page
             return self._json(200, bot_web.status(BOT_DB))
         if path == "/api/bot/history":
-            return self._json(200, bot_web.history(BOT_DB))
+            q = parse_qs(parsed.query)
+            pick = lambda k: (q.get(k) or [None])[0]  # noqa: E731
+            return self._json(200, bot_web.history(BOT_DB, day_from=pick("from"), day_to=pick("to"),
+                                                   outcome=pick("outcome")))
         if path == "/api/briefing":
             day = str(datetime.date.today())
             p = briefing_path(day)

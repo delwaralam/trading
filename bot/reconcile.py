@@ -56,6 +56,9 @@ def reconcile(store, states, session_id, broker_positions, now: datetime) -> Rep
             problems.append(f"order {o['id']} was left SENDING: its outcome is unknown")
 
     if problems:
-        states.set_halt(session_id, REASON_RECON, now, kind="manual")
+        already = any(h["reason"] == REASON_RECON
+                      for h in store.open_halts(session_id=session_id, kind="manual"))
+        if not already:                      # one halt per open mismatch, not one per check
+            states.set_halt(session_id, REASON_RECON, now, kind="manual")
         return Report(False, tuple(problems))
     return Report(True)

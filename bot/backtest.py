@@ -3,9 +3,9 @@
 run_backtest replays each day through bot/runner.py, with a fresh database per day,
 so no day can see another day's state. Metrics are computed from the trades only.
 
-Costs: the only cost modelled is the slippage allowance used for sizing. Fills are
-at the limit price, which is the worse end of the buffer. Commissions and fees are NOT
-modelled. The report states this, so a result cannot look more complete than it is.
+Costs: every trade pays slippage_per_side_pct on entry and on exit, plus
+commission_per_share_usd on each side (both from the config, see bot/runner.py).
+The report states the costs used, so a result cannot look more complete than it is.
 
 The gate (BOT_PLAN_DETAILED.md section 7A) is checked by gate(). It returns every
 failed check, not just the first, so the report shows the whole picture.

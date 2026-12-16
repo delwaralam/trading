@@ -90,3 +90,26 @@ def restore(backup_file, live_db, force=False):
     if not _integrity(live):
         raise BackupError("the restored database failed the integrity check")
     return live
+
+
+def prune(dest_dir, now, keep_days=30):
+    """Delete backups (and their sidecars) older than keep_days, by the time in their name.
+    Files that do not match the backup name are left alone. Returns the names removed."""
+    from datetime import timedelta
+    dest = Path(dest_dir)
+    if not dest.exists():
+        return []
+    removed = []
+    cutoff = now - timedelta(days=keep_days)
+    for f in sorted(dest.glob("bot-*.db")):
+        try:
+            stamp = datetime.strptime(f.stem[len("bot-"):], "%Y%m%d-%H%M%S").replace(tzinfo=cutoff.tzinfo)
+        except ValueError:
+            continue
+        if stamp < cutoff:
+            f.unlink()
+            side = f.parent / (f.name + ".sha256")
+            if side.exists():
+                side.unlink()
+            removed.append(f.name)
+    return removed

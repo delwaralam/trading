@@ -1,0 +1,10 @@
+# One-shot check, run by trader-watch.timer every 5 minutes. Alerts Telegram if the bot stops.
+[Unit]
+Description=Trading bot heartbeat check
+
+[Service]
+Type=oneshot
+User=trader
+WorkingDirectory=/opt/trader-bot
+EnvironmentFile=/etc/trader-bot.env
+ExecStart=/usr/bin/python3 -m bot watch

@@ -1,0 +1,21 @@
+# systemd unit for the trading bot (paper unless bot/config.json says live).
+# Copy to /etc/systemd/system/trader-bot.service, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now trader-bot
+# Keys live in /etc/trader-bot.env (chmod 600, root-owned). Never in this file.
+[Unit]
+Description=Trading bot (live loop, Telegram polling)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=trader
+WorkingDirectory=/opt/trader-bot
+EnvironmentFile=/etc/trader-bot.env
+ExecStart=/usr/bin/python3 -m bot run
+Restart=on-failure
+RestartSec=20
+StandardOutput=append:/var/log/trader-bot.log
+StandardError=append:/var/log/trader-bot.log
+
+[Install]
+WantedBy=multi-user.target

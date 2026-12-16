@@ -123,6 +123,18 @@ class AlpacaBroker:
                 "filled_qty": int(float(o.get("filled_qty") or 0)),
                 "filled_avg_c": None if not o.get("filled_avg_price") else _cents(o["filled_avg_price"])}
 
+    def order_legs(self, order_id):
+        """The bracket's child legs (take-profit and stop-loss) with their fills.
+        Returns [{"id", "type", "status", "filled_avg_c"}]. Shape per Alpaca's nested order view."""
+        o = self._call("GET", f"/v2/orders/{order_id}?nested=true")
+        legs = []
+        for leg in o.get("legs") or []:
+            legs.append({"id": str(leg["id"]), "type": leg.get("type", ""),
+                         "status": leg.get("status", ""),
+                         "filled_avg_c": None if not leg.get("filled_avg_price")
+                         else _cents(leg["filled_avg_price"])})
+        return legs
+
     def cancel(self, order_id):
         self._call("DELETE", f"/v2/orders/{order_id}")
 

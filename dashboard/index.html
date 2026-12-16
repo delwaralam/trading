@@ -221,7 +221,8 @@ async function loadBot() {
     if (!h.available || !h.trades.length) {
       $("#bot-hist").textContent = "No trades recorded yet.";
     } else {
-      $("#bot-hist").textContent = h.trades.map(t => `${t.closed_at.slice(0, 16)}  ${t.qty} sh  in ${t.entry}  out ${t.exit}  P&L ${t.pnl}  R ${t.r}  ${t.exit_reason}`).join("\n");
+      const tot = h.totals ? `Totals: ${h.totals.trades} trades, win rate ${(h.totals.win_rate * 100).toFixed(1)}%, avg ${h.totals.avg_r}R, P&L $${h.totals.total_pnl}, max drawdown ${h.totals.max_drawdown_pct}%\n\n` : "";
+      $("#bot-hist").textContent = tot + h.trades.map(t => `${t.closed_at.slice(0, 16)}  ${t.qty} sh  in ${t.entry}  out ${t.exit}  P&L ${t.pnl}  R ${t.r}  ${t.exit_reason}`).join("\n");
     }
   } catch (e) {
     $("#bot-out").textContent = "could not load bot status";

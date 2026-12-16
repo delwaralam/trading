@@ -80,5 +80,50 @@ class Views(unittest.TestCase):
         web.history(self.db)
         self.assertEqual(count(), before)
 
+class HistoryFilters(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.db = self.tmp / "bot.db"
+        s = store_module.Store(self.db)
+        mgr = st.StateManager(s)
+        sid = mgr.open_day("2026-10-19", "paper", datetime(2026, 10, 19, 14, 0, tzinfo=timezone.utc))
+        sid2 = mgr.open_day("2026-10-20", "paper", datetime(2026, 10, 20, 14, 0, tzinfo=timezone.utc))
+        rows = [(sid, datetime(2026, 10, 19, 15, 0, tzinfo=timezone.utc), 36612, 36650, 6, 0.0487),
+                (sid, datetime(2026, 10, 19, 16, 0, tzinfo=timezone.utc), 36612, 35000, 6, -1.0),
+                (sid2, datetime(2026, 10, 20, 15, 0, tzinfo=timezone.utc), 10000, 13000, 2, 3.0)]
+        for i, (session, when, entry, ex, qty, r) in enumerate(rows):
+            cid = mgr.add_candidate(session, f"T{i}")
+            mgr.move(cid, st.ARMED, range_high=1.0, range_low=0.5)
+            s.add_trade(cid, entry, ex, qty, "x", when, r_multiple=r)
+        s.close()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_day_filter(self):
+        out = web.history(self.db, day_from="2026-10-20", day_to="2026-10-20")
+        self.assertEqual([t["day"] for t in out["trades"]], ["2026-10-20"])
+
+    def test_outcome_filter(self):
+        losses = web.history(self.db, outcome="loss")
+        self.assertEqual(len(losses["trades"]), 1)
+        self.assertEqual(losses["trades"][0]["pnl"], (35000 - 36612) * 6 / 100)   # -$96.72
+
+    def test_totals_match_the_backtest_metrics_on_the_same_trades(self):
+        from bot import backtest
+        out = web.history(self.db)
+        raw = [{"r": t["r"], "pnl_c": round(t["pnl"] * 100)} for t in out["trades"]]
+        m = backtest.metrics(raw, 2, 500000)
+        self.assertEqual(out["totals"]["trades"], m.trades)
+        self.assertEqual(out["totals"]["win_rate"], m.win_rate)
+        self.assertAlmostEqual(out["totals"]["avg_r"], m.avg_r, places=4)
+        self.assertEqual(out["totals"]["longest_losing_streak"], m.longest_losing_streak)
+
+    def test_totals_cover_all_matching_trades_not_only_the_page(self):
+        out = web.history(self.db, limit=1)
+        self.assertEqual(len(out["trades"]), 1)
+        self.assertEqual(out["totals"]["trades"], 3)
+
+
 if __name__ == "__main__":
     unittest.main()
