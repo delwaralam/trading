@@ -38,9 +38,10 @@ def staged_files():
 
 
 def staged_content(path):
-    # Scan what will be committed, not the working copy.
-    return subprocess.run(["git", "show", f":{path}"], capture_output=True,
-                          text=True).stdout
+    # Scan what will be committed, not the working copy. Read bytes: images and other
+    # binary files are not UTF-8, and a secret inside them is still found as text.
+    return subprocess.run(["git", "show", f":{path}"],
+                          capture_output=True).stdout.decode("utf-8", errors="replace")
 
 
 def scan(path, text):

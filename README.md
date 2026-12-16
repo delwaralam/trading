@@ -4,7 +4,7 @@
 
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![No dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)](#3-install)
-[![Tests: 487](https://img.shields.io/badge/tests-487%20passing-brightgreen)](#33-check-it-works)
+[![Tests: 487](https://img.shields.io/badge/tests-489%20passing-brightgreen)](#33-check-it-works)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Paper first](https://img.shields.io/badge/trading-paper%20first-orange)](#1-safety-rules)
 
@@ -23,7 +23,7 @@ around: **the risk rules come first, and nothing can trade unless they say yes.*
   stops new trades, a human must approve each order in the first stage, and live trading stays
   locked until the paper results pass written gates.
 - 📦 **Zero dependencies.** Python's standard library only. No `pip install`, nothing to break.
-- 🧪 **Tested.** 487 automated tests, including failure drills (crash mid-order, broker rejects, position mismatch, stale data, corrupted backup).
+- 🧪 **Tested.** 489 automated tests, including failure drills (crash mid-order, broker rejects, position mismatch, stale data, corrupted backup).
 - 📊 **Honest numbers.** Walk-forward tests, Monte Carlo, robustness grids and a drift check
   that compares live behaviour with the backtest, so you see the losing streaks too.
 - 📱 **Telegram built in.** Alerts, a daily plan, and commands like `/status`, `/approve`, `/stop`.
@@ -35,6 +35,22 @@ around: **the risk rules come first, and nothing can trade unless they say yes.*
 | **Dashboard and Tools page** (`dashboard/`) | Password-protected web page that runs 11 trading tools (scanner, news, entry, exit, sizing, risk, alerts, time machine), a daily plan, and Telegram updates | No |
 | **Stock bot** (`bot/`) | Opening-range day-trading bot for US stocks on Alpaca: risk engine, halts, reconciliation, Telegram control, and a 12-tab admin panel | Paper only, until the stage gates pass and you switch live on by hand |
 | **Crypto and gold signals** (`python3 -m bot signals`) | Daily breakout rule for Bitcoin, Ether, Solana and gold: Telegram alerts, forward-test journal, drift check | No, signals only |
+
+## Screenshots
+
+The admin panel, with sample trades from a demo database (not real results):
+
+![Bot panel overview: P&L, limits, equity curve, open positions and orders waiting for approval](docs/images/bot-overview.png)
+
+<table>
+<tr>
+<td width="50%"><b>Crypto & gold signals</b>: trend, breakout level, forward test against the backtest, and the gate to paper trading (real market data, 2021 to 2026 replay)<br><br><img src="docs/images/crypto-gold.png" alt="Crypto and gold tab"></td>
+<td width="50%"><b>Analytics</b>: equity curve, drawdown and daily P&L (sample trades)<br><br><img src="docs/images/analytics.png" alt="Analytics tab"></td>
+</tr>
+<tr>
+<td colspan="2"><b>Tools page</b>: plan a trade step by step with the 11 skill tools. Read-only for orders.<br><br><img src="docs/images/tools-page.png" alt="Tools page"></td>
+</tr>
+</table>
 
 ## Results at a glance
 
@@ -55,7 +71,7 @@ in [CRYPTO_GOLD_PLAN.md](CRYPTO_GOLD_PLAN.md).
 ```bash
 git clone https://github.com/delwaralam/trading.git
 cd trading
-python3 -m unittest discover -s bot/tests -p "test_*.py"   # 487 tests, no keys needed
+python3 -m unittest discover -s bot/tests -p "test_*.py"   # 489 tests, no keys needed
 python3 dashboard/server.py                                  # open http://127.0.0.1:8765
 python3 -m bot signals                                       # one crypto and gold check
 ```
@@ -155,7 +171,7 @@ cd trading
 python3 -m unittest discover -s bot/tests -p "test_*.py"
 ```
 
-It should end with `OK` (487 tests, about 15 seconds). No network or keys needed.
+It should end with `OK` (489 tests, about 15 seconds). No network or keys needed.
 
 ### 3.4 Turn on the secret check (once per clone)
 
@@ -418,6 +434,7 @@ bot/                 stock bot, signal job and the panel's data (python3 -m bot)
 dashboard/           web server, Tools page (index.html), admin panel (bot.html)
 skills/              the 11 trader-* skills by Jake Schincariol, MIT (see 3.5)
 scripts/             check_secrets.py (pre-commit secret check)
+docs/images/          README screenshots
 *.md                 plans, runbook and deployment guides
 ```
 
