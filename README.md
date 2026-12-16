@@ -53,7 +53,7 @@ These hold everywhere in the code. Don't change them.
 |---|---|---|
 | Python 3.9 or newer | everything | free |
 | Git, and access to this private repository | install | free |
-| The 11 `trader-*` skills in `~/.claude/skills/` | the Tools page | free (not in this repository; see 3.5) |
+| The 11 `trader-*` skills (in `skills/`) | the Tools page, and Claude Code | free (see 3.5) |
 | A Telegram bot and your chat ID | alerts and bot commands | free |
 | An Alpaca paper account with API keys | the stock bot, the Execution tab | free |
 | An Anthropic API key | the daily plan on the dashboard | pay per use |
@@ -119,8 +119,21 @@ The Tools page runs the tools inside the 11 skills: `trader-alerts`, `trader-ana
 `trader-broker`, `trader-budget`, `trader-entry`, `trader-exit`, `trader-news`,
 `trader-pelosi`, `trader-risk`, `trader-scanner`, `trader-timemachine`.
 
-They are not in this repository. Copy the 11 folders into `~/.claude/skills/` on the machine
-that runs the dashboard. To keep them somewhere else, set `TRADER_SKILLS` to that folder.
+They are in the `skills/` folder of this repository. Copy them to where Claude Code and the
+dashboard look for skills:
+
+```bash
+mkdir -p ~/.claude/skills && cp -R skills/trader-* ~/.claude/skills/
+```
+
+This also makes them available in Claude Code as `/trader-scanner`, `/trader-risk` and so on.
+It replaces any older copies of these 11 folders, so copy back any changes you made there first.
+
+To use them straight from this folder instead, without copying, set:
+
+```bash
+export TRADER_SKILLS="$PWD/skills"
+```
 
 The stock bot and the crypto and gold signals do not need the skills.
 
@@ -351,6 +364,7 @@ bot/                 stock bot, signal job and the panel's data (python3 -m bot)
   migrations/           database schema
   tests/                the test suite
 dashboard/           web server, Tools page (index.html), admin panel (bot.html)
+skills/              the 11 trader-* skills (copy to ~/.claude/skills/, see 3.5)
 scripts/             check_secrets.py (pre-commit secret check)
 *.md                 plans, runbook and deployment guides
 ```
@@ -367,7 +381,7 @@ python3 -m unittest discover -s bot/tests -p "test_*.py"
 ```
 
 Then restart whatever is running: the dashboard, the bot, and the signal job (stop and
-start it as in 7.3). Your settings, journal and database are not touched by `git pull`.
+start it as in 7.3). If `skills/` changed, copy them again (3.5). Your settings, journal and database are not touched by `git pull`.
 
 ## 13. Troubleshooting
 
