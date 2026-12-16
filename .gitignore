@@ -1,0 +1,25 @@
+# Runtime data: never commit
+bot/data/
+bot/logs/
+bot/backups/
+bot/state/
+trader/
+dashboard/briefings/
+
+# Secrets
+*.env
+.env
+.env.*
+bot/config.json
+
+# Python and OS noise
+__pycache__/
+*.pyc
+.DS_Store
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Local copy of another repository, not part of this project
+day-trader-skill-main/

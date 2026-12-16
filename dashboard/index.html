@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day Trader Dashboard</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --ink: #1b1f24; --muted: #6b7280;
+    --line: #e3e6ea; --accent: #2563eb; --good: #15803d; --bad: #b91c1c; --warn: #b45309;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1216; --card: #171b21; --ink: #e6e9ee; --muted: #8b95a3;
+      --line: #262c35; --accent: #60a5fa; --good: #4ade80; --bad: #f87171; --warn: #fbbf24;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1216; --card: #171b21; --ink: #e6e9ee; --muted: #8b95a3;
+    --line: #262c35; --accent: #60a5fa; --good: #4ade80; --bad: #f87171; --warn: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+           padding: 16px; border-bottom: 1px solid var(--line); background: var(--card); }
+  h1 { font-size: 18px; margin: 0; }
+  .meta { color: var(--muted); font-size: 12px; }
+  .banner { margin: 16px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line);
+            background: var(--card); color: var(--muted); font-size: 13px; }
+  .banner b { color: var(--ink); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 8px; }
+  button { font: inherit; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line);
+           background: var(--card); color: var(--ink); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: wait; }
+  input { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);
+          background: var(--card); color: var(--ink); width: 110px; text-transform: uppercase; }
+  .grid { display: grid; gap: 16px; padding: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
+  .card h2 { font-size: 14px; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .card h2 small { color: var(--muted); font-weight: 400; font-size: 12px; }
+  .empty { color: var(--muted); font-style: italic; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; }
+  td.num { font-variant-numeric: tabular-nums; text-align: right; }
+  .kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; font-variant-numeric: tabular-nums; word-break: break-word; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line); }
+  .pass, .triggered, .placed, .filled { color: var(--good); border-color: var(--good); }
+  .block, .failed, .expired, .error { color: var(--bad); border-color: var(--bad); }
+  .waiting, .declined, .pending { color: var(--warn); border-color: var(--warn); }
+  pre.out { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px;
+            max-height: 320px; overflow: auto; white-space: pre-wrap; font: 12px/1.4 ui-monospace, Menlo, monospace; margin: 0; }
+  .wide { grid-column: 1 / -1; }
+  @media (max-width: 480px) { .grid { padding: 12px; } header { padding: 12px; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Day Trader Dashboard</h1>
+    <div class="meta" id="meta">loading…</div>
+  </div>
+  <div class="actions" style="padding:0">
+    <input id="ticker" placeholder="TSLA" maxlength="5" aria-label="ticker">
+    <button id="btn-entry" data-run="entry_check" data-ticker="1">Check entry</button>
+    <button data-run="scan_daily">Pre-market scan</button>
+    <button data-run="scan_orb">Opening-range scan</button>
+    <button data-run="news">News</button>
+    <button data-run="timemachine">Time Machine</button>
+    <button data-run="budget_size">Size trade</button>
+    <button data-run="risk_check">Risk check</button>
+    <button data-run="alerts_check">Check alerts</button>
+    <button id="refresh">Refresh</button>
+  </div>
+</header>
+
+<div class="banner"><b>Read-only for orders.</b> This page shows plans and checks. It cannot place
+orders. To send one, use <code>/trader-broker</code> in Claude and type your yes. Not financial advice.</div>
+
+<section class="card" style="margin:0 16px 16px">
+  <h2>Today's briefing <small id="brief-date"></small></h2>
+  <div class="actions" style="padding:0 0 10px">
+    <button id="brief-btn" class="primary">Generate briefing</button>
+    <span class="meta" id="brief-status"></span>
+  </div>
+  <pre class="out" id="brief">No briefing yet today. Press Generate briefing to ask Claude to explain today's data.</pre>
+  <p class="meta" style="margin:8px 0 0">Educational only, not financial advice. Needs ANTHROPIC_API_KEY set on this computer.</p>
+</section>
+
+<main class="grid" id="grid"></main>
+
+<h2 style="font-size:16px;margin:16px 16px 0">The 11 skills</h2>
+<main class="grid" id="skills"></main>
+
+<section class="card" style="margin:0 16px 16px">
+  <h2>Last tool output <small id="out-title"></small></h2>
+  <pre class="out" id="out">Run a tool above to see its output here.</pre>
+</section>
+
+<script>
+const $ = (sel) => document.querySelector(sel);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = (v) => v === null || v === undefined || v === "" ? "—"
+  : typeof v === "object" ? esc(JSON.stringify(v)) : esc(v);
+const pill = (s) => s ? `<span class="pill ${esc(String(s).toLowerCase())}">${esc(s)}</span>` : "—";
+
+// Turn an object into key/value rows, or an array of objects into a table.
+function kv(obj, skip = []) {
+  const rows = Object.entries(obj || {}).filter(([k]) => !skip.includes(k) && !k.startsWith("_"));
+  if (!rows.length) return `<p class="empty">nothing yet</p>`;
+  return `<dl class="kv">` + rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${fmt(v)}</dd>`).join("") + `</dl>`;
+}
+function table(rows, cols) {
+  if (!rows || !rows.length) return `<p class="empty">nothing yet</p>`;
+  const head = cols.map(c => `<th>${esc(c.label)}</th>`).join("");
+  const body = rows.map(r => `<tr>${cols.map(c => {
+    const v = c.get ? c.get(r) : r[c.key];
+    return `<td class="${c.num ? "num" : ""}">${c.pill ? pill(v) : fmt(v)}</td>`;
+  }).join("")}</tr>`).join("");
+  return `<div style="overflow-x:auto"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+const card = (title, sub, html, cls = "") =>
+  `<section class="card ${cls}"><h2>${esc(title)} ${sub ? `<small>${esc(sub)}</small>` : ""}</h2>${html}</section>`;
+
+function render(s) {
+  const plan = s.plan, entry = s.entry, risk = s.risk, broker = s.broker;
+  $("#meta").textContent = `project: ${s.project} · skills found: ${(s.skills_found || []).length}/11`;
+
+  const parts = [];
+
+  parts.push(card("Trade plan", plan ? (plan.ticker || "") : "", plan
+    ? kv(plan, ["_error"]) : `<p class="empty">Run the scanner, entry check and exit planner first.</p>`));
+
+  parts.push(card("Entry", entry ? (entry.ticker || "") : "", entry
+    ? kv(entry, ["bars", "_error"]) : `<p class="empty">No entry check yet. Type a ticker above and press Check entry.</p>`));
+
+  const orders = Array.isArray(s.orders) ? s.orders : (s.orders && s.orders.orders) || [];
+  parts.push(card("Proposed orders", "trader/orders.json", orders.length
+    ? table(orders, [
+        {label: "Symbol", key: "symbol"},
+        {label: "Side", key: "side"},
+        {label: "Qty", key: "qty", num: true},
+        {label: "Type", key: "type"},
+        {label: "Stop", get: r => r.stop_loss?.stop_price ?? r.stop_price},
+        {label: "Target", get: r => r.take_profit?.limit_price ?? r.limit_price},
+      ]) : `<p class="empty">No order yet. Run Size trade after a plan.</p>`));
+
+  const verdicts = Array.isArray(risk) ? risk : (risk && risk.verdicts) || [];
+  parts.push(card("Risk verdicts", "trader-risk", verdicts.length
+    ? table(verdicts, [
+        {label: "Symbol", key: "symbol"},
+        {label: "Verdict", key: "verdict", pill: true},
+        {label: "Reason", get: r => r.reason || (r.reasons || []).join("; ")},
+      ]) : `<p class="empty">Nothing checked yet. Run Risk check.</p>`));
+
+  const log = Array.isArray(broker) ? broker : (broker && broker.log) || [];
+  parts.push(card("Broker log", "trader-broker", log.length
+    ? table(log.slice(-12).reverse(), [
+        {label: "Time", key: "time"},
+        {label: "Symbol", key: "symbol"},
+        {label: "Status", key: "status", pill: true},
+        {label: "Max loss", key: "max_loss", num: true},
+      ]) : `<p class="empty">No orders placed or logged.</p>`));
+
+  const wl = Array.isArray(s.watchlist) ? s.watchlist : (s.watchlist && s.watchlist.hits) || [];
+  parts.push(card("Watchlist", "trader-scanner", wl.length
+    ? table(wl, [
+        {label: "Symbol", key: "symbol"},
+        {label: "Setup", key: "setup"},
+        {label: "Price", key: "price", num: true},
+        {label: "Note", get: r => r.note || r.reason},
+      ]) : `<p class="empty">Run the pre-market or opening-range scan.</p>`, "wide"));
+
+  parts.push(card("Portfolio", "trader/portfolio.json", kv(s.portfolio)));
+  parts.push(card("Alerts", "trader-alerts", s.alerts
+    ? (Array.isArray(s.alerts) ? table(s.alerts, [
+        {label: "Ticker", key: "ticker"}, {label: "Rule", key: "rule"},
+        {label: "State", key: "state", pill: true}]) : kv(s.alerts))
+    : `<p class="empty">No alert rules. Use trader-alerts to add some.</p>`));
+  parts.push(card("Time Machine", "trader-timemachine", kv(s.timemachine)));
+
+  $("#grid").innerHTML = parts.join("");
+}
+
+async function load() {
+  try {
+    const r = await fetch("/api/state", {cache: "no-store"});
+    render(await r.json());
+  } catch (e) {
+    $("#meta").textContent = "could not reach the dashboard server";
+  }
+}
+
+async function run(name, btn) {
+  const body = {};
+  if (btn.dataset.ticker) {
+    body.ticker = $("#ticker").value.trim().toUpperCase();
+    if (!/^[A-Z]{1,5}$/.test(body.ticker)) {
+      $("#out-title").textContent = "";
+      $("#out").textContent = "Type a ticker of 1 to 5 letters first.";
+      return;
+    }
+  }
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = "running…";
+  $("#out-title").textContent = `${name}${body.ticker ? " " + body.ticker : ""}`;
+  $("#out").textContent = "running…";
+  try {
+    const r = await fetch(`/api/run/${name}`, {method: "POST",
+      headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    const j = await r.json();
+    if (!r.ok) $("#out").textContent = "Error: " + (j.error || r.status);
+    else $("#out").textContent = (j.stdout || "") + (j.stderr ? "\n--- stderr ---\n" + j.stderr : "") || "(no output)";
+    await load();
+  } catch (e) {
+    $("#out").textContent = "Request failed: " + e;
+  } finally {
+    btn.disabled = false; btn.textContent = label;
+  }
+}
+
+document.querySelectorAll("button[data-run]").forEach(b => b.addEventListener("click", () => run(b.dataset.run, b)));
+$("#refresh").addEventListener("click", load);
+
+// ---- Daily briefing (Claude) ----
+async function loadBriefing() {
+  try {
+    const j = await (await fetch("/api/briefing", {cache: "no-store"})).json();
+    $("#brief-date").textContent = j.date || "";
+    if (j.text) $("#brief").textContent = j.text;
+    const s = await (await fetch("/api/schedule", {cache: "no-store"})).json();
+    let note = `auto every day at ${s.time}`;
+    if (s.running) note += " · running now";
+    else if (s.last_run) note += ` · last run ${s.last_run}` + (s.last_result ? ` (${s.last_result})` : "");
+    if (s.last_error) note += ` · problem: ${s.last_error}`;
+    $("#brief-status").textContent = note;
+  } catch (e) { /* server offline: keep placeholder */ }
+}
+$("#brief-btn").addEventListener("click", async () => {
+  const btn = $("#brief-btn");
+  btn.disabled = true; $("#brief-status").textContent = "asking Claude… (about 20 to 60 seconds)";
+  try {
+    const r = await fetch("/api/briefing", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
+    const j = await r.json();
+    if (!r.ok) $("#brief").textContent = "Briefing not available: " + (j.error || r.status);
+    else { $("#brief").textContent = j.text; $("#brief-date").textContent = j.date; }
+    $("#brief-status").textContent = r.ok ? (j.cached ? "from earlier today" : "fresh") : "";
+  } catch (e) {
+    $("#brief").textContent = "Request failed: " + e;
+  } finally { btn.disabled = false; }
+});
+
+// ---- The 11 skills, explained ----
+async function loadSkills() {
+  try {
+    const list = await (await fetch("/api/skills", {cache: "no-store"})).json();
+    $("#skills").innerHTML = list.map(s => s.missing
+      ? card(s.name, "not installed", `<p class="empty">Install it into ~/.claude/skills to use it.</p>`)
+      : card(s.title || s.name, s.command, `<p>${esc(s.description)}</p>` +
+          (s.hint ? `<p class="meta">Takes: ${esc(s.hint)}</p>` : ""))
+    ).join("");
+  } catch (e) { $("#skills").innerHTML = `<p class="empty">Could not load the skills list.</p>`; }
+}
+
+loadBriefing();
+loadSkills();
+load();
+setInterval(load, 15000);
+</script>
+</body>
+</html>
